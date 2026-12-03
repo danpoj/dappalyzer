@@ -24,9 +24,10 @@ export function SiteHeader() {
         >
           <IconBrandGithub className="size-5" />
         </a>
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /api/* 는 Hono 라우트라 Link 로 클라이언트 이동하면 안 된다 */}
         <a
           href="/api/docs"
+          target="_blank"
+          rel="noreferrer"
           className={buttonVariants({
             variant: "ghost",
             className: "font-mono tracking-wide uppercase",

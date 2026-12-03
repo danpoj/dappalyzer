@@ -31,8 +31,8 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
   {
     title: "API",
     links: [
-      { label: "Reference", href: "/api/docs" },
-      { label: "OpenAPI spec", href: "/api/openapi.json" },
+      { label: "Reference", href: "/api/docs", external: true },
+      { label: "OpenAPI spec", href: "/api/openapi.json", external: true },
     ],
   },
 ]

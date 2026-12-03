@@ -21,19 +21,32 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { BANNER } from "@/lib/banner"
+import { cn } from "@/lib/utils"
 import { detect, type Detected } from "@/lib/detect"
 
 import { AnalyzeForm } from "./_components/analyze-form"
 import { AnalyzingStatus } from "./_components/analyzing-status"
 import { HideWhileAnalyzing } from "./_components/hide-while-analyzing"
+import { ResultsView, ViewToggle } from "./_components/results-view"
 
 // webappanalyzer 아이콘은 app/icons/[name]/route.ts 가 GitHub 에서 받아 내보낸다
 const iconUrl = (icon = "default.svg") => `/icons/${encodeURIComponent(icon)}`
 
 // skills.sh 의 "TRY IT NOW" 같은 모노스페이스 대문자 섹션 라벨
-function SectionLabel({ children }: { children: React.ReactNode }) {
+function SectionLabel({
+  children,
+  className,
+}: {
+  children: React.ReactNode
+  className?: string
+}) {
   return (
-    <h2 className="mb-4 font-mono text-sm tracking-wide uppercase">
+    <h2
+      className={cn(
+        "mb-4 font-mono text-sm tracking-wide uppercase",
+        className
+      )}
+    >
       {children}
     </h2>
   )
@@ -82,9 +95,10 @@ function ApiUsage() {
         /api/analyze?url=vercel.com
       </pre>
       <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs tracking-wide uppercase">
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /api/* 는 Hono 라우트라 Link 로 클라이언트 이동하면 안 된다 */}
         <a
           href="/api/docs"
+          target="_blank"
+          rel="noreferrer"
           className="text-foreground underline-offset-4 hover:underline"
         >
           API docs →
@@ -181,12 +195,15 @@ async function Analysis({ url }: { url: string }) {
   return (
     <div className="flex flex-col gap-16">
       <section>
-        <SectionLabel>
-          Detected on <span className="text-muted-foreground">{url}</span> (
-          {site.length})
-        </SectionLabel>
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <SectionLabel className="mb-0">
+            Detected on <span className="text-muted-foreground">{url}</span> (
+            {site.length})
+          </SectionLabel>
+          <ViewToggle />
+        </div>
         {site.length > 0 ? (
-          <TechTable techs={site} />
+          <TechResults techs={site} />
         ) : (
           <NothingFound url={url} />
         )}
@@ -198,7 +215,7 @@ async function Analysis({ url }: { url: string }) {
             Found in the domain&apos;s MX and TXT records. These are more likely
             services the organization uses than part of the site itself.
           </p>
-          <TechTable techs={dns} />
+          <TechResults techs={dns} />
         </section>
       )}
     </div>
@@ -221,6 +238,80 @@ function NothingFound({ url }: { url: string }) {
   )
 }
 
+// 테이블/그리드 둘 다 서버에서 그려 두고, 클라이언트 토글이 어느 쪽을 보일지 고른다
+function TechResults({ techs }: { techs: Detected[] }) {
+  return (
+    <ResultsView
+      table={<TechTable techs={techs} />}
+      grid={<TechGrid techs={techs} />}
+    />
+  )
+}
+
+function TechName({ tech: t }: { tech: Detected }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      {t.website ? (
+        <a
+          href={t.website}
+          target="_blank"
+          rel="noreferrer"
+          className="font-semibold hover:underline"
+        >
+          {t.name}
+        </a>
+      ) : (
+        <span className="font-semibold">{t.name}</span>
+      )}
+      {t.version && (
+        <span className="font-mono text-muted-foreground">{t.version}</span>
+      )}
+      {t.confidence < 100 && <Badge variant="outline">{t.confidence}%</Badge>}
+    </div>
+  )
+}
+
+function TechIcon({ tech }: { tech: Detected }) {
+  return (
+    // SVG 는 next/image 로도 최적화되지 않으므로 그냥 img 를 쓴다
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={iconUrl(tech.icon)}
+      alt=""
+      width={40}
+      height={40}
+      loading="lazy"
+      className="size-9 shrink-0 object-contain"
+    />
+  )
+}
+
+function TechGrid({ techs }: { techs: Detected[] }) {
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {techs.map((t) => (
+        <li
+          key={t.name}
+          className="flex flex-col gap-3 rounded-lg border p-4 transition-colors hover:bg-muted/50"
+        >
+          <div className="flex items-start gap-3">
+            <TechIcon tech={t} />
+            <div className="min-w-0 flex-1">
+              <TechName tech={t} />
+            </div>
+          </div>
+          <p className="font-mono text-xs break-all text-muted-foreground">
+            {t.evidence}
+          </p>
+          <div className="mt-auto flex flex-wrap gap-1">
+            <Categories categories={t.categories} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function TechTable({ techs }: { techs: Detected[] }) {
   return (
     <Table>
@@ -237,40 +328,10 @@ function TechTable({ techs }: { techs: Detected[] }) {
         {techs.map((t) => (
           <TableRow key={t.name}>
             <TableCell className="py-3 align-top">
-              {/* SVG 는 next/image 로도 최적화되지 않으므로 그냥 img 를 쓴다 */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={iconUrl(t.icon)}
-                alt=""
-                width={40}
-                height={40}
-                loading="lazy"
-                className="size-9 object-contain"
-              />
+              <TechIcon tech={t} />
             </TableCell>
             <TableCell className="py-4 whitespace-normal">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                {t.website ? (
-                  <a
-                    href={t.website}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-semibold hover:underline"
-                  >
-                    {t.name}
-                  </a>
-                ) : (
-                  <span className="font-semibold">{t.name}</span>
-                )}
-                {t.version && (
-                  <span className="font-mono text-muted-foreground">
-                    {t.version}
-                  </span>
-                )}
-                {t.confidence < 100 && (
-                  <Badge variant="outline">{t.confidence}%</Badge>
-                )}
-              </div>
+              <TechName tech={t} />
               <p className="mt-1 font-mono text-xs break-all text-muted-foreground">
                 {t.evidence}
               </p>
