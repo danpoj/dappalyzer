@@ -130,3 +130,13 @@
     @apply font-sans;
     }
 }
+
+/* 로고의 █ 가 연한 회색에서 본래 색으로 위에서 아래로 차오르는 효과 (skills.sh 풍) */
+@keyframes banner-fill {
+    from {
+        color: color-mix(in oklab, var(--foreground) 15%, transparent);
+    }
+    to {
+        color: var(--foreground);
+    }
+}

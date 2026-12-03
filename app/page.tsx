@@ -1,123 +1,334 @@
 import { Suspense } from "react"
+import {
+  IconAlertTriangle,
+  IconArrowRight,
+  IconSearch,
+  IconWorldOff,
+} from "@tabler/icons-react"
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
+import { Skeleton } from "@/components/ui/skeleton"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
 import { detect, type Detected } from "@/lib/detect"
+
+import { AnalyzingStatus } from "./_components/analyzing-status"
 
 // webappanalyzer 아이콘은 app/icons/[name]/route.ts 가 GitHub 에서 받아 내보낸다
 const iconUrl = (icon = "default.svg") => `/icons/${encodeURIComponent(icon)}`
 
+// skills.sh 처럼 figlet "ANSI Shadow" 스타일 로고. █ 는 본체, 나머지 선 문자는 그림자
+const BANNER = [
+  // DAPPA
+  "██████╗  █████╗ ██████╗ ██████╗  █████╗ ",
+  "██╔══██╗██╔══██╗██╔══██╗██╔══██╗██╔══██╗",
+  "██║  ██║███████║██████╔╝██████╔╝███████║",
+  "██║  ██║██╔══██║██╔═══╝ ██╔═══╝ ██╔══██║",
+  "██████╔╝██║  ██║██║     ██║     ██║  ██║",
+  "╚═════╝ ╚═╝  ╚═╝╚═╝     ╚═╝     ╚═╝  ╚═╝",
+  "",
+  // LYZER
+  "██╗     ██╗   ██╗███████╗███████╗██████╗ ",
+  "██║     ╚██╗ ██╔╝╚══███╔╝██╔════╝██╔══██╗",
+  "██║      ╚████╔╝   ███╔╝ █████╗  ██████╔╝",
+  "██║       ╚██╔╝   ███╔╝  ██╔══╝  ██╔══██╗",
+  "███████╗   ██║   ███████╗███████╗██║  ██║",
+  "╚══════╝   ╚═╝   ╚══════╝╚══════╝╚═╝  ╚═╝",
+]
+
+// skills.sh 의 "TRY IT NOW" 같은 모노스페이스 대문자 섹션 라벨
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <h2 className="mb-4 font-mono text-sm tracking-wide uppercase">
+      {children}
+    </h2>
+  )
+}
+
+function Banner() {
+  return (
+    <h1>
+      <span className="sr-only">Dappalyzer</span>
+      <pre
+        aria-hidden
+        className="font-[family-name:Menlo,Consolas,'DejaVu_Sans_Mono',monospace] text-[min(3.5vw,18px)] leading-[1.1] whitespace-pre select-none"
+      >
+        {BANNER.map((line, row) => (
+          <span key={row} className="block">
+            {line === "" && " "}
+            {line.split(/(█+)/).map((part, i) =>
+              i % 2 ? (
+                <span
+                  key={i}
+                  className="animate-[banner-fill_400ms_ease-out_both] text-foreground motion-reduce:animate-none"
+                  style={{ animationDelay: `${150 + row * 70}ms` }}
+                >
+                  {part}
+                </span>
+              ) : (
+                <span key={i} className="text-muted-foreground">
+                  {part}
+                </span>
+              )
+            )}
+          </span>
+        ))}
+      </pre>
+    </h1>
+  )
+}
+
 export default function Page({ searchParams }: PageProps<"/">) {
   return (
-    <main className="mx-auto max-w-2xl p-6 text-sm">
-      <h1 className="mb-4 text-lg font-medium">Dappalyzer</h1>
-      <form className="mb-6 flex gap-2">
-        <input
-          name="url"
-          placeholder="example.com"
-          className="flex-1 border px-2 py-1"
-          required
-        />
-        <button className="border px-3 py-1">분석</button>
-      </form>
+    <main className="mx-auto flex max-w-5xl flex-col gap-16 px-6 py-16">
+      <section className="grid items-start gap-10 md:grid-cols-[auto_1fr] md:gap-16">
+        <div className="flex flex-col gap-5">
+          <Banner />
+          <p className="font-mono text-sm tracking-wide uppercase">
+            The web technology profiler
+          </p>
+        </div>
+        <p className="text-lg leading-snug text-balance text-muted-foreground md:text-xl">
+          Enter a URL to uncover the frameworks, hosting, analytics and CDNs
+          behind any site. Matched against thousands of webappanalyzer
+          fingerprints across HTML, headers, cookies and DNS.
+        </p>
+      </section>
 
-      <pre className="absolute top-0 left-0 font-[family-name:'Fira_Mono'] text-[12px] leading-[125%] tracking-[-1px] whitespace-pre text-foreground select-none lg:text-[15px]">
-        ███████ ██ ██ ██ ██ ██ ███████ ██ ██ ██ ██ ██ ██ ██ ███████ █████ ██ ██
-        ██ ███████ ██ ██ ██ ██ ██ ██ ██ ███████ ██ ██ ██ ███████ ███████ ███████
-      </pre>
-      <Suspense fallback={<p>분석 중...</p>}>
-        <Result searchParams={searchParams} />
-      </Suspense>
+      <section>
+        <SectionLabel>Try it now</SectionLabel>
+        <form>
+          <InputGroup className="h-12 bg-muted/50">
+            <InputGroupAddon>
+              <IconSearch />
+            </InputGroupAddon>
+            <InputGroupInput
+              name="url"
+              placeholder="example.com"
+              aria-label="Website URL to analyze"
+              autoComplete="url"
+              className="font-mono"
+              required
+            />
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton type="submit" variant="default" size="sm">
+                Analyze
+                <IconArrowRight data-icon="inline-end" />
+              </InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
+        </form>
+
+        {/* 분석 중 문구가 input 바로 아래에 붙도록 결과도 이 section 안에 둔다 */}
+        {/* searchParams 는 요청 시점 데이터라 Suspense 안에서만 읽는다 (cacheComponents) */}
+        <Suspense>
+          <Results searchParams={searchParams} />
+        </Suspense>
+      </section>
     </main>
   )
 }
 
-async function Result({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
+async function Results({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const { url } = await searchParams
   if (typeof url !== "string" || !url) return null
 
+  // key 로 URL 이 바뀔 때마다 Suspense 를 새로 만들어, 재검색 중에도 스켈레톤을 보여준다
+  return (
+    <Suspense key={url} fallback={<ResultsSkeleton url={url} />}>
+      <div className="mt-16">
+        <Analysis url={url} />
+      </div>
+    </Suspense>
+  )
+}
+
+async function Analysis({ url }: { url: string }) {
   let techs
   try {
     techs = await detect(url)
   } catch (e) {
-    return <p className="text-red-600">요청 실패: {String(e)}</p>
+    return (
+      <Alert variant="destructive">
+        <IconAlertTriangle />
+        <AlertTitle>Request failed</AlertTitle>
+        <AlertDescription className="font-mono break-all">
+          {String(e)}
+        </AlertDescription>
+      </Alert>
+    )
   }
-
-  if (techs.length === 0) return <p>감지된 기술이 없습니다.</p>
 
   const site = techs.filter((t) => !t.dnsOnly)
   const dns = techs.filter((t) => t.dnsOnly)
 
+  if (techs.length === 0) return <NothingFound url={url} />
+
   return (
-    <>
-      {site.length > 0 ? (
-        <TechTable techs={site} />
-      ) : (
-        <p>감지된 기술이 없습니다.</p>
-      )}
+    <div className="flex flex-col gap-16">
+      <section>
+        <SectionLabel>
+          Detected on <span className="text-muted-foreground">{url}</span> (
+          {site.length})
+        </SectionLabel>
+        {site.length > 0 ? (
+          <TechTable techs={site} />
+        ) : (
+          <NothingFound url={url} />
+        )}
+      </section>
       {dns.length > 0 && (
-        <>
-          <h2 className="mt-8 mb-1 font-medium">DNS 레코드로 확인된 서비스</h2>
-          <p className="mb-2 text-xs text-muted-foreground">
-            MX·TXT 등 도메인 설정에서 찾은 것으로, 사이트 자체보다는 이 조직이
-            쓰는 서비스일 수 있습니다.
+        <section>
+          <SectionLabel>From DNS records ({dns.length})</SectionLabel>
+          <p className="-mt-2 mb-4 text-sm text-muted-foreground">
+            Found in the domain&apos;s MX and TXT records. These are more likely
+            services the organization uses than part of the site itself.
           </p>
           <TechTable techs={dns} />
-        </>
+        </section>
       )}
-    </>
+    </div>
+  )
+}
+
+function NothingFound({ url }: { url: string }) {
+  return (
+    <Empty className="border">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <IconWorldOff />
+        </EmptyMedia>
+        <EmptyTitle>No technologies detected</EmptyTitle>
+        <EmptyDescription>
+          Nothing on {url} matched a known fingerprint.
+        </EmptyDescription>
+      </EmptyHeader>
+    </Empty>
   )
 }
 
 function TechTable({ techs }: { techs: Detected[] }) {
   return (
-    <table className="w-full">
-      <thead>
-        <tr className="text-left">
-          <th>Category</th>
-          <th>Tech</th>
-          <th>Evidence</th>
-        </tr>
-      </thead>
-      <tbody>
-        {techs.map((t) => (
-          <tr key={t.name} className="border-t align-top">
-            <td className="py-1">{t.categories.join(", ")}</td>
-            <td>
-              {/* SVG 는 next/image 로도 최적화되지 않으므로 그냥 img 를 쓴다 */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={iconUrl(t.icon)}
-                alt=""
-                width={16}
-                height={16}
-                loading="lazy"
-                className="mr-1.5 inline-block size-4 object-contain align-[-3px]"
-              />
-              {t.website ? (
-                <a
-                  href={t.website}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hover:underline"
-                >
-                  {t.name}
-                </a>
-              ) : (
-                t.name
-              )}{" "}
-              {t.version}
-              {t.confidence < 100 && (
-                <span className="text-xs text-muted-foreground">
-                  {" "}
-                  ({t.confidence}%)
-                </span>
-              )}
-            </td>
-            <td className="font-mono text-xs break-all text-muted-foreground">
-              {t.evidence}
-            </td>
-          </tr>
+    <Table>
+      <TableHeader>
+        <TableRow className="font-mono uppercase hover:bg-transparent">
+          <TableHead className="w-12 text-muted-foreground">#</TableHead>
+          <TableHead className="text-muted-foreground">Technology</TableHead>
+          <TableHead className="hidden text-right text-muted-foreground md:table-cell">
+            Category
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {techs.map((t, i) => (
+          <TableRow key={t.name}>
+            <TableCell className="py-4 align-top font-mono text-muted-foreground">
+              {i + 1}
+            </TableCell>
+            <TableCell className="py-4 whitespace-normal">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                {/* SVG 는 next/image 로도 최적화되지 않으므로 그냥 img 를 쓴다 */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={iconUrl(t.icon)}
+                  alt=""
+                  width={16}
+                  height={16}
+                  loading="lazy"
+                  className="size-4 object-contain"
+                />
+                {t.website ? (
+                  <a
+                    href={t.website}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold hover:underline"
+                  >
+                    {t.name}
+                  </a>
+                ) : (
+                  <span className="font-semibold">{t.name}</span>
+                )}
+                {t.version && (
+                  <span className="font-mono text-muted-foreground">
+                    {t.version}
+                  </span>
+                )}
+                {t.confidence < 100 && (
+                  <Badge variant="outline">{t.confidence}%</Badge>
+                )}
+              </div>
+              <p className="mt-1 font-mono text-xs break-all text-muted-foreground">
+                {t.evidence}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1 md:hidden">
+                <Categories categories={t.categories} />
+              </div>
+            </TableCell>
+            <TableCell className="hidden py-4 align-top md:table-cell">
+              <div className="flex flex-wrap justify-end gap-1">
+                <Categories categories={t.categories} />
+              </div>
+            </TableCell>
+          </TableRow>
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
+  )
+}
+
+function Categories({ categories }: { categories: string[] }) {
+  return categories.map((c) => (
+    <Badge key={c} variant="secondary">
+      {c}
+    </Badge>
+  ))
+}
+
+function ResultsSkeleton({ url }: { url: string }) {
+  return (
+    <div aria-busy aria-label="Analyzing">
+      <AnalyzingStatus />
+      <div className="mt-12">
+        <SectionLabel>
+          Detected on <span className="text-muted-foreground">{url}</span> (
+          {/* h2 안에는 div 를 둘 수 없어 Skeleton 과 같은 스타일의 span 을 쓴다 */}
+          <span className="inline-block h-3.5 w-5 animate-pulse rounded-sm bg-muted align-middle" />
+          )
+        </SectionLabel>
+      </div>
+      <div className="flex flex-col">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="flex items-center gap-4 border-b py-4">
+            <Skeleton className="size-4" />
+            <div className="flex flex-1 flex-col gap-2">
+              <Skeleton className="h-4 w-40" />
+              <Skeleton className="h-3 w-3/4" />
+            </div>
+            <Skeleton className="hidden h-5 w-24 md:block" />
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
