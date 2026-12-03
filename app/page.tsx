@@ -82,8 +82,8 @@ function Banner() {
               i % 2 ? (
                 <span
                   key={i}
-                  className="animate-[banner-fill_400ms_ease-out_both] text-foreground motion-reduce:animate-none"
-                  style={{ animationDelay: `${150 + row * 70}ms` }}
+                  className="animate-[banner-fill_180ms_ease-out_both] text-foreground motion-reduce:animate-none"
+                  style={{ animationDelay: `${50 + row * 20}ms` }}
                 >
                   {part}
                 </span>
@@ -109,7 +109,7 @@ function Hero() {
           The web technology profiler
         </p>
       </div>
-      <p className="text-lg leading-snug text-balance text-muted-foreground md:text-xl">
+      <p className="text-lg leading-snug text-balance text-muted-foreground [view-transition-name:hero-description] md:text-xl">
         Enter a URL to uncover the frameworks, hosting, analytics and CDNs
         behind any site. Matched against thousands of webappanalyzer
         fingerprints across HTML, headers, cookies and DNS.
@@ -120,7 +120,7 @@ function Hero() {
 
 export default function Page({ searchParams }: PageProps<"/">) {
   return (
-    <main className="mx-auto flex max-w-5xl flex-col gap-16 px-6 py-16">
+    <main className="mx-auto flex max-w-5xl flex-col gap-16 px-6 pt-8 pb-16">
       {/* useSearchParams 는 요청 시점 데이터라 Suspense 가 필요하다. 정적 셸에는 히어로를 그대로 보여준다 */}
       <Suspense fallback={<Hero />}>
         <HideWhileAnalyzing>

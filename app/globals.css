@@ -141,12 +141,17 @@
     }
 }
 
-/* View Transitions: 분석 시작 시 히어로 페이드 아웃, 뒤로 가기 시 페이드 인 */
+/* View Transitions: 분석 시작 시 히어로 페이드 아웃 */
 ::view-transition-old(.fade-out) {
     animation: 150ms ease-in both vt-fade reverse;
 }
-::view-transition-new(.fade-in) {
-    animation: 210ms ease-out 150ms both vt-fade;
+/* 히어로 설명 문단은 페이드 없이 즉시 사라지고/나타난다.
+   page.tsx 에서 view-transition-name 을 따로 줘서 히어로 스냅샷에서 떼어낸다 */
+::view-transition-old(hero-description) {
+    display: none;
+}
+::view-transition-new(hero-description) {
+    animation: none;
 }
 @keyframes vt-fade {
     from {
