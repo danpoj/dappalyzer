@@ -1,27 +1,11 @@
-# Next.js template
+<a href="https://dappalyzer.danpoj.site" target="_blank" rel="noopener noreferrer"><img src=".github/assets/og-image.png" alt="Dappalyzer — The web technology profiler" width="400" /></a>
 
-This is a Next.js template with shadcn/ui.
+**The web technology profiler.** Enter a URL to uncover the frameworks, hosting, analytics and CDNs behind any site. Detection runs against thousands of [webappanalyzer](https://github.com/enthec/webappanalyzer) fingerprints, matched across HTML, headers, cookies and DNS.
 
-## Adding components
-
-To add components to your app, run the following command:
-
-```bash
-npx shadcn@latest add button
-```
-
-This will place the ui components in the `components` directory.
-
-## Using components
-
-To use the components in your app, import them as follows:
-
-```tsx
-import { Button } from "@/components/ui/button";
-```
+The same analysis is available as a public REST API.
 
 ## License
 
 Dappalyzer is licensed under the [GNU General Public License v3.0](LICENSE).
 
-Technology fingerprints and icons come from [enthec/webappanalyzer](https://github.com/enthec/webappanalyzer), also licensed under GPL-3.0. Technology names and logos are trademarks of their respective owners.
+Technology fingerprints and icons come from [enthec/webappanalyzer](https://github.com/enthec/webappanalyzer), also licensed under GPL-3.0. Technology names and logos are trademarks of their respective owners. Dappalyzer is not affiliated with Wappalyzer or Enthec.
