@@ -1,9 +1,9 @@
 "use client"
 
-import { Suspense, useState } from "react"
+import { IconSearch, IconWand } from "@tabler/icons-react"
 import Form from "next/form"
 import { useSearchParams } from "next/navigation"
-import { IconArrowRight, IconSearch } from "@tabler/icons-react"
+import { Suspense, useState } from "react"
 
 import {
   InputGroup,
@@ -58,7 +58,7 @@ function AnalyzeButton({ disabled }: { disabled?: boolean }) {
       disabled={disabled}
     >
       Analyze
-      <IconArrowRight data-icon="inline-end" />
+      <IconWand data-icon="inline-end" />
     </InputGroupButton>
   )
 }
