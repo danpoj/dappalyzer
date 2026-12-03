@@ -19,3 +19,9 @@ To use the components in your app, import them as follows:
 ```tsx
 import { Button } from "@/components/ui/button";
 ```
+
+## License
+
+Dappalyzer is licensed under the [GNU General Public License v3.0](LICENSE).
+
+Technology fingerprints and icons come from [enthec/webappanalyzer](https://github.com/enthec/webappanalyzer), also licensed under GPL-3.0. Technology names and logos are trademarks of their respective owners.
