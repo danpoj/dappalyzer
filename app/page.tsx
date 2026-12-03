@@ -363,26 +363,60 @@ function ResultsSkeleton({ url }: { url: string }) {
   return (
     <div aria-busy aria-label="Analyzing">
       <AnalyzingStatus />
-      <div className="mt-12">
-        <SectionLabel>
+      {/* 실제 결과와 같은 자리에 토글을 둬서, 결과가 도착해도 헤더가 흔들리지 않게 한다 */}
+      <div className="mt-12 mb-4 flex items-center justify-between gap-4">
+        <SectionLabel className="mb-0">
           Detected on <span className="text-muted-foreground">{url}</span> (
           {/* h2 안에는 div 를 둘 수 없어 Skeleton 과 같은 스타일의 span 을 쓴다 */}
           <span className="inline-block h-3.5 w-5 animate-pulse rounded-sm bg-muted align-middle" />
           )
         </SectionLabel>
+        <ViewToggle />
       </div>
-      <div className="flex flex-col">
-        {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className="flex items-center gap-4 border-b py-4">
-            <Skeleton className="size-4" />
-            <div className="flex flex-1 flex-col gap-2">
-              <Skeleton className="h-4 w-40" />
-              <Skeleton className="h-3 w-3/4" />
-            </div>
-            <Skeleton className="hidden h-5 w-24 md:block" />
+      <ResultsView table={<TableSkeleton />} grid={<GridSkeleton />} />
+    </div>
+  )
+}
+
+const SKELETON_COUNT = 6
+
+function TableSkeleton() {
+  return (
+    <div className="flex flex-col">
+      {Array.from({ length: SKELETON_COUNT }, (_, i) => (
+        <div key={i} className="flex items-center gap-4 border-b py-4">
+          <Skeleton className="size-4" />
+          <div className="flex flex-1 flex-col gap-2">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3 w-3/4" />
           </div>
-        ))}
-      </div>
+          <Skeleton className="hidden h-5 w-24 md:block" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// TechGrid 카드와 같은 틀(아이콘+이름, 근거, 카테고리)을 따른다
+function GridSkeleton() {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {Array.from({ length: SKELETON_COUNT }, (_, i) => (
+        <div key={i} className="flex flex-col gap-3 rounded-lg border p-4">
+          <div className="flex items-center gap-3">
+            <Skeleton className="size-9 shrink-0" />
+            <Skeleton className="h-4 w-28" />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Skeleton className="h-3 w-full" />
+            <Skeleton className="h-3 w-2/3" />
+          </div>
+          <div className="flex gap-1">
+            <Skeleton className="h-5 w-16" />
+            <Skeleton className="h-5 w-12" />
+          </div>
+        </div>
+      ))}
     </div>
   )
 }
