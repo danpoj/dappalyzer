@@ -35,17 +35,6 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
       { label: "OpenAPI spec", href: "/api/openapi.json" },
     ],
   },
-  {
-    title: "Data",
-    links: [
-      { label: "webappanalyzer", href: WEBAPPANALYZER_REPO, external: true },
-      {
-        label: "License (GPL-3.0)",
-        href: `${WEBAPPANALYZER_REPO}/blob/master/LICENSE`,
-        external: true,
-      },
-    ],
-  },
 ]
 
 function FooterLinkItem({ label, href, external }: FooterLink) {
@@ -127,7 +116,7 @@ export function SiteFooter() {
           </dl>
         </div>
 
-        <nav className="grid grid-cols-2 gap-8 text-sm sm:grid-cols-3 md:gap-16">
+        <nav className="grid grid-cols-2 gap-8 text-sm md:gap-16">
           {COLUMNS.map((col) => (
             <div key={col.title} className="flex flex-col gap-3">
               <h3 className="font-mono text-xs tracking-wide text-foreground uppercase">
