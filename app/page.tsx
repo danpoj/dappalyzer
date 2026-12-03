@@ -136,7 +136,7 @@ function Hero() {
 
 export default function Page({ searchParams }: PageProps<"/">) {
   return (
-    <main className="mx-auto flex max-w-5xl flex-col gap-16 px-6 pt-8 pb-16">
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-16 px-6 pt-8 pb-16">
       {/* useSearchParams 는 요청 시점 데이터라 Suspense 가 필요하다. 정적 셸에는 히어로를 그대로 보여준다 */}
       <Suspense fallback={<Hero />}>
         <HideWhileAnalyzing>
