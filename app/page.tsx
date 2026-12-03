@@ -1,4 +1,5 @@
-import { Suspense } from "react"
+import { Suspense, ViewTransition } from "react"
+import Form from "next/form"
 import {
   IconAlertTriangle,
   IconArrowRight,
@@ -33,6 +34,7 @@ import {
 import { detect, type Detected } from "@/lib/detect"
 
 import { AnalyzingStatus } from "./_components/analyzing-status"
+import { HideWhileAnalyzing } from "./_components/hide-while-analyzing"
 
 // webappanalyzer 아이콘은 app/icons/[name]/route.ts 가 GitHub 에서 받아 내보낸다
 const iconUrl = (icon = "default.svg") => `/icons/${encodeURIComponent(icon)}`
@@ -98,53 +100,68 @@ function Banner() {
   )
 }
 
+function Hero() {
+  return (
+    <section className="grid items-start gap-10 md:grid-cols-[auto_1fr] md:gap-16">
+      <div className="flex flex-col gap-5">
+        <Banner />
+        <p className="font-mono text-sm tracking-wide uppercase">
+          The web technology profiler
+        </p>
+      </div>
+      <p className="text-lg leading-snug text-balance text-muted-foreground md:text-xl">
+        Enter a URL to uncover the frameworks, hosting, analytics and CDNs
+        behind any site. Matched against thousands of webappanalyzer
+        fingerprints across HTML, headers, cookies and DNS.
+      </p>
+    </section>
+  )
+}
+
 export default function Page({ searchParams }: PageProps<"/">) {
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-16 px-6 py-16">
-      <section className="grid items-start gap-10 md:grid-cols-[auto_1fr] md:gap-16">
-        <div className="flex flex-col gap-5">
-          <Banner />
-          <p className="font-mono text-sm tracking-wide uppercase">
-            The web technology profiler
-          </p>
-        </div>
-        <p className="text-lg leading-snug text-balance text-muted-foreground md:text-xl">
-          Enter a URL to uncover the frameworks, hosting, analytics and CDNs
-          behind any site. Matched against thousands of webappanalyzer
-          fingerprints across HTML, headers, cookies and DNS.
-        </p>
-      </section>
+      {/* useSearchParams 는 요청 시점 데이터라 Suspense 가 필요하다. 정적 셸에는 히어로를 그대로 보여준다 */}
+      <Suspense fallback={<Hero />}>
+        <HideWhileAnalyzing>
+          <Hero />
+        </HideWhileAnalyzing>
+      </Suspense>
 
-      <section>
-        <SectionLabel>Try it now</SectionLabel>
-        <form>
-          <InputGroup className="h-12 bg-muted/50">
-            <InputGroupAddon>
-              <IconSearch />
-            </InputGroupAddon>
-            <InputGroupInput
-              name="url"
-              placeholder="example.com"
-              aria-label="Website URL to analyze"
-              autoComplete="url"
-              className="font-mono"
-              required
-            />
-            <InputGroupAddon align="inline-end">
-              <InputGroupButton type="submit" variant="default" size="sm">
-                Analyze
-                <IconArrowRight data-icon="inline-end" />
-              </InputGroupButton>
-            </InputGroupAddon>
-          </InputGroup>
-        </form>
+      {/* 히어로가 사라질 때 입력창이 순간이동하지 않고 위로 미끄러지도록 감싼다 */}
+      <ViewTransition>
+        <section>
+          <SectionLabel>Try it now</SectionLabel>
+          {/* next/form 은 클라이언트 내비게이션(transition)으로 /?url= 로 이동해 ViewTransition 이 동작한다 */}
+          <Form action="/">
+            <InputGroup className="h-12 bg-muted/50">
+              <InputGroupAddon>
+                <IconSearch />
+              </InputGroupAddon>
+              <InputGroupInput
+                name="url"
+                placeholder="example.com"
+                aria-label="Website URL to analyze"
+                autoComplete="url"
+                className="font-mono"
+                required
+              />
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton type="submit" variant="default" size="sm">
+                  Analyze
+                  <IconArrowRight data-icon="inline-end" />
+                </InputGroupButton>
+              </InputGroupAddon>
+            </InputGroup>
+          </Form>
 
-        {/* 분석 중 문구가 input 바로 아래에 붙도록 결과도 이 section 안에 둔다 */}
-        {/* searchParams 는 요청 시점 데이터라 Suspense 안에서만 읽는다 (cacheComponents) */}
-        <Suspense>
-          <Results searchParams={searchParams} />
-        </Suspense>
-      </section>
+          {/* 분석 중 문구가 input 바로 아래에 붙도록 결과도 이 section 안에 둔다 */}
+          {/* searchParams 는 요청 시점 데이터라 Suspense 안에서만 읽는다 (cacheComponents) */}
+          <Suspense>
+            <Results searchParams={searchParams} />
+          </Suspense>
+        </section>
+      </ViewTransition>
     </main>
   )
 }

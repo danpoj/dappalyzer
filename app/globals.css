@@ -140,3 +140,27 @@
         color: var(--foreground);
     }
 }
+
+/* View Transitions: 분석 시작 시 히어로 페이드 아웃, 뒤로 가기 시 페이드 인 */
+::view-transition-old(.fade-out) {
+    animation: 150ms ease-in both vt-fade reverse;
+}
+::view-transition-new(.fade-in) {
+    animation: 210ms ease-out 150ms both vt-fade;
+}
+@keyframes vt-fade {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(*),
+    ::view-transition-new(*),
+    ::view-transition-group(*) {
+        animation-duration: 0s !important;
+        animation-delay: 0s !important;
+    }
+}
