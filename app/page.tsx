@@ -249,31 +249,30 @@ function TechTable({ techs }: { techs: Detected[] }) {
     <Table>
       <TableHeader>
         <TableRow className="font-mono uppercase hover:bg-transparent">
-          <TableHead className="w-12 text-muted-foreground">#</TableHead>
-          <TableHead className="text-muted-foreground">Technology</TableHead>
+          <TableHead className="w-12 text-muted-foreground">Logo</TableHead>
+          <TableHead className="text-muted-foreground">Stack</TableHead>
           <TableHead className="hidden text-right text-muted-foreground md:table-cell">
             Category
           </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {techs.map((t, i) => (
+        {techs.map((t) => (
           <TableRow key={t.name}>
-            <TableCell className="py-4 align-top font-mono text-muted-foreground">
-              {i + 1}
+            <TableCell className="py-3 align-top">
+              {/* SVG 는 next/image 로도 최적화되지 않으므로 그냥 img 를 쓴다 */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={iconUrl(t.icon)}
+                alt=""
+                width={40}
+                height={40}
+                loading="lazy"
+                className="size-9 object-contain"
+              />
             </TableCell>
             <TableCell className="py-4 whitespace-normal">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                {/* SVG 는 next/image 로도 최적화되지 않으므로 그냥 img 를 쓴다 */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={iconUrl(t.icon)}
-                  alt=""
-                  width={16}
-                  height={16}
-                  loading="lazy"
-                  className="size-4 object-contain"
-                />
                 {t.website ? (
                   <a
                     href={t.website}
