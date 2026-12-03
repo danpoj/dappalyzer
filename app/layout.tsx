@@ -1,6 +1,7 @@
 import { Geist, Geist_Mono } from "next/font/google"
 
 import "./globals.css"
+import { SiteFooter } from "@/app/_components/site-footer"
 import { SiteHeader } from "@/app/_components/site-header"
 import { cn } from "@/lib/utils";
 
@@ -21,9 +22,10 @@ export default function RootLayout({
       lang="en"
       className={cn("dark scheme-dark antialiased", fontMono.variable, "font-sans", geist.variable)}
     >
-      <body>
+      <body className="flex min-h-svh flex-col">
         <SiteHeader />
         {children}
+        <SiteFooter />
       </body>
     </html>
   )

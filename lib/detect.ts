@@ -208,6 +208,12 @@ const RAW = data as unknown as {
   technologies: Record<string, RawTech>
 }
 
+// footer 등에 보여줄 원본 데이터 규모 (직접 작성한 보완 규칙은 제외)
+export const fingerprintStats = {
+  technologies: Object.keys(RAW.technologies).length,
+  categories: Object.keys(RAW.categories).length,
+}
+
 let compiled: { list: Tech[]; byName: Map<string, Tech> } | undefined
 function technologies() {
   if (!compiled) {
