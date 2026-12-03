@@ -18,6 +18,11 @@ export default function Page({ searchParams }: PageProps<"/">) {
         />
         <button className="border px-3 py-1">분석</button>
       </form>
+
+      <pre className="absolute top-0 left-0 font-[family-name:'Fira_Mono'] text-[12px] leading-[125%] tracking-[-1px] whitespace-pre text-foreground select-none lg:text-[15px]">
+        ███████ ██ ██ ██ ██ ██ ███████ ██ ██ ██ ██ ██ ██ ██ ███████ █████ ██ ██
+        ██ ███████ ██ ██ ██ ██ ██ ██ ██ ███████ ██ ██ ██ ███████ ███████ ███████
+      </pre>
       <Suspense fallback={<p>분석 중...</p>}>
         <Result searchParams={searchParams} />
       </Suspense>
