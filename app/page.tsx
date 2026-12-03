@@ -1,11 +1,5 @@
 import { Suspense, ViewTransition } from "react"
-import Form from "next/form"
-import {
-  IconAlertTriangle,
-  IconArrowRight,
-  IconSearch,
-  IconWorldOff,
-} from "@tabler/icons-react"
+import { IconAlertTriangle, IconWorldOff } from "@tabler/icons-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -16,12 +10,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
@@ -33,6 +21,7 @@ import {
 } from "@/components/ui/table"
 import { detect, type Detected } from "@/lib/detect"
 
+import { AnalyzeForm } from "./_components/analyze-form"
 import { AnalyzingStatus } from "./_components/analyzing-status"
 import { HideWhileAnalyzing } from "./_components/hide-while-analyzing"
 
@@ -132,28 +121,7 @@ export default function Page({ searchParams }: PageProps<"/">) {
       <ViewTransition>
         <section>
           <SectionLabel>Try it now</SectionLabel>
-          {/* next/form 은 클라이언트 내비게이션(transition)으로 /?url= 로 이동해 ViewTransition 이 동작한다 */}
-          <Form action="/">
-            <InputGroup className="h-12 bg-muted/50">
-              <InputGroupAddon>
-                <IconSearch />
-              </InputGroupAddon>
-              <InputGroupInput
-                name="url"
-                placeholder="example.com"
-                aria-label="Website URL to analyze"
-                autoComplete="url"
-                className="font-mono"
-                required
-              />
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton type="submit" variant="default" size="sm">
-                  Analyze
-                  <IconArrowRight data-icon="inline-end" />
-                </InputGroupButton>
-              </InputGroupAddon>
-            </InputGroup>
-          </Form>
+          <AnalyzeForm />
 
           {/* 분석 중 문구가 input 바로 아래에 붙도록 결과도 이 section 안에 둔다 */}
           {/* searchParams 는 요청 시점 데이터라 Suspense 안에서만 읽는다 (cacheComponents) */}
