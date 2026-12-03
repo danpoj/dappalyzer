@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react"
 
 const MESSAGES = [
-  "Knocking on the door...",
   "Reading the HTML line by line...",
   "Peeking at response headers...",
   "Sniffing the cookies...",
@@ -11,6 +10,7 @@ const MESSAGES = [
   "Matching against thousands of fingerprints...",
   "Almost caught the culprits...",
   "This site is shyer than expected...",
+  "Knocking on the door...",
   "Hang in there, almost done...",
 ]
 
