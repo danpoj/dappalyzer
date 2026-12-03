@@ -20,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { BANNER } from "@/lib/banner"
 import { detect, type Detected } from "@/lib/detect"
 
 import { AnalyzeForm } from "./_components/analyze-form"
@@ -28,25 +29,6 @@ import { HideWhileAnalyzing } from "./_components/hide-while-analyzing"
 
 // webappanalyzer 아이콘은 app/icons/[name]/route.ts 가 GitHub 에서 받아 내보낸다
 const iconUrl = (icon = "default.svg") => `/icons/${encodeURIComponent(icon)}`
-
-// skills.sh 처럼 figlet "ANSI Shadow" 스타일 로고. █ 는 본체, 나머지 선 문자는 그림자
-const BANNER = [
-  // DAPPA
-  "██████╗  █████╗ ██████╗ ██████╗  █████╗ ",
-  "██╔══██╗██╔══██╗██╔══██╗██╔══██╗██╔══██╗",
-  "██║  ██║███████║██████╔╝██████╔╝███████║",
-  "██║  ██║██╔══██║██╔═══╝ ██╔═══╝ ██╔══██║",
-  "██████╔╝██║  ██║██║     ██║     ██║  ██║",
-  "╚═════╝ ╚═╝  ╚═╝╚═╝     ╚═╝     ╚═╝  ╚═╝",
-  "",
-  // LYZER
-  "██╗     ██╗   ██╗███████╗███████╗██████╗ ",
-  "██║     ╚██╗ ██╔╝╚══███╔╝██╔════╝██╔══██╗",
-  "██║      ╚████╔╝   ███╔╝ █████╗  ██████╔╝",
-  "██║       ╚██╔╝   ███╔╝  ██╔══╝  ██╔══██╗",
-  "███████╗   ██║   ███████╗███████╗██║  ██║",
-  "╚══════╝   ╚═╝   ╚══════╝╚══════╝╚═╝  ╚═╝",
-]
 
 // skills.sh 의 "TRY IT NOW" 같은 모노스페이스 대문자 섹션 라벨
 function SectionLabel({ children }: { children: React.ReactNode }) {
