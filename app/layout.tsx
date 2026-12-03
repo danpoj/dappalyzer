@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google"
 import "./globals.css"
 import { SiteFooter } from "@/app/_components/site-footer"
 import { SiteHeader } from "@/app/_components/site-header"
+import { ThemeProvider } from "@/app/_components/theme-provider"
 import { cn } from "@/lib/utils";
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'})
@@ -20,12 +21,16 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={cn("dark scheme-dark antialiased", fontMono.variable, "font-sans", geist.variable)}
+      // next-themes 가 하이드레이션 전에 class 와 color-scheme 을 바꾸므로 불일치 경고를 끈다
+      suppressHydrationWarning
+      className={cn("antialiased", fontMono.variable, "font-sans", geist.variable)}
     >
       <body className="flex min-h-svh flex-col">
-        <SiteHeader />
-        {children}
-        <SiteFooter />
+        <ThemeProvider>
+          <SiteHeader />
+          {children}
+          <SiteFooter />
+        </ThemeProvider>
       </body>
     </html>
   )

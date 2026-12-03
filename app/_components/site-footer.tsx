@@ -7,6 +7,8 @@ import {
   WEBAPPANALYZER_REPO,
 } from "@/lib/webappanalyzer"
 
+import { ThemeToggle } from "./theme-toggle"
+
 const REPO_URL = "https://github.com/danpoj/dappalyzer"
 
 const number = new Intl.NumberFormat("en-US")
@@ -151,18 +153,21 @@ export function SiteFooter() {
           are trademarks of their respective owners. Results are heuristic and
           may be incomplete.
         </p>
-        <p className="shrink-0">
-          Dappalyzer is free software under the{" "}
-          <a
-            href={`${REPO_URL}/blob/main/LICENSE`}
-            target="_blank"
-            rel="noreferrer"
-            className="text-foreground underline-offset-4 hover:underline"
-          >
-            GNU GPL v3
-          </a>
-          .
-        </p>
+        <div className="flex shrink-0 items-center gap-4">
+          <p>
+            Dappalyzer is free software under the{" "}
+            <a
+              href={`${REPO_URL}/blob/main/LICENSE`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-foreground underline-offset-4 hover:underline"
+            >
+              GNU GPL v3
+            </a>
+            .
+          </p>
+          <ThemeToggle />
+        </div>
       </div>
     </footer>
   )
