@@ -2,6 +2,9 @@ import { Suspense } from "react"
 
 import { detect, type Detected } from "@/lib/detect"
 
+// webappanalyzer 아이콘은 app/icons/[name]/route.ts 가 GitHub 에서 받아 내보낸다
+const iconUrl = (icon = "default.svg") => `/icons/${encodeURIComponent(icon)}`
+
 export default function Page({ searchParams }: PageProps<"/">) {
   return (
     <main className="mx-auto max-w-2xl p-6 text-sm">
@@ -74,6 +77,16 @@ function TechTable({ techs }: { techs: Detected[] }) {
           <tr key={t.name} className="border-t align-top">
             <td className="py-1">{t.categories.join(", ")}</td>
             <td>
+              {/* SVG 는 next/image 로도 최적화되지 않으므로 그냥 img 를 쓴다 */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={iconUrl(t.icon)}
+                alt=""
+                width={16}
+                height={16}
+                loading="lazy"
+                className="mr-1.5 inline-block size-4 object-contain align-[-3px]"
+              />
               {t.website ? (
                 <a
                   href={t.website}
