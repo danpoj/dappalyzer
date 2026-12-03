@@ -10,6 +10,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
+import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
@@ -89,6 +90,28 @@ function Banner() {
   )
 }
 
+// 같은 분석을 JSON 으로 받는 공개 API 안내 (lib/api.ts)
+function ApiUsage() {
+  return (
+    <div className="flex flex-col gap-3 text-sm text-muted-foreground">
+      <p>Prefer JSON? The same analysis is available over a public REST API.</p>
+      <pre className="overflow-x-auto rounded-lg border bg-muted/40 px-4 py-3 font-mono text-xs text-foreground">
+        <span className="text-muted-foreground">GET</span>{" "}
+        /api/analyze?url=vercel.com
+      </pre>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs tracking-wide uppercase">
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /api/* 는 Hono 라우트라 Link 로 클라이언트 이동하면 안 된다 */}
+        <a
+          href="/api/docs"
+          className="text-foreground underline-offset-4 hover:underline"
+        >
+          API docs →
+        </a>
+      </div>
+    </div>
+  )
+}
+
 function Hero() {
   return (
     <section className="grid items-start gap-10 md:grid-cols-[auto_1fr] md:gap-16">
@@ -98,11 +121,15 @@ function Hero() {
           The web technology profiler
         </p>
       </div>
-      <p className="text-lg leading-snug text-balance text-muted-foreground [view-transition-name:hero-description] md:text-xl">
-        Enter a URL to uncover the frameworks, hosting, analytics and CDNs
-        behind any site. Matched against thousands of webappanalyzer
-        fingerprints across HTML, headers, cookies and DNS.
-      </p>
+      <div className="flex flex-col gap-6">
+        <p className="text-lg leading-snug text-balance text-muted-foreground [view-transition-name:hero-description] md:text-xl">
+          Enter a URL to uncover the frameworks, hosting, analytics and CDNs
+          behind any site. Matched against thousands of webappanalyzer
+          fingerprints across HTML, headers, cookies and DNS.
+        </p>
+        <Separator />
+        <ApiUsage />
+      </div>
     </section>
   )
 }
