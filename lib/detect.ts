@@ -16,6 +16,7 @@ import {
 import * as cheerio from "cheerio"
 
 import { CUSTOM } from "./custom-technologies"
+import { extractMetadata, type Metadata } from "./metadata"
 import data from "./technologies.json"
 
 // ---------- 규칙 데이터 형식 (webappanalyzer/schema.json 참고) ----------
@@ -533,9 +534,19 @@ type Found = {
   dnsOnly: boolean
 }
 
-export async function detect(input: string): Promise<Detected[]> {
-  const { list, byName } = technologies()
+export type SiteAnalysis = { technologies: Detected[]; metadata: Metadata }
+
+// 페이지를 한 번만 받아서 기술 탐지와 메타데이터 분석에 함께 쓴다
+export async function analyzeSite(input: string): Promise<SiteAnalysis> {
   const page = await collect(input)
+  return {
+    technologies: detect(page),
+    metadata: extractMetadata(page.$, page.url, page.headers),
+  }
+}
+
+function detect(page: Page): Detected[] {
+  const { list, byName } = technologies()
 
   const direct = new Map<string, Found>()
   for (const t of list) {

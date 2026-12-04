@@ -1,5 +1,5 @@
 // 공개 REST API (Hono). app/api/[[...route]]/route.ts 가 /api/* 요청을 전부 이 앱으로 넘긴다.
-// - GET /api/analyze?url=...  분석 결과(JSON)
+// - GET /api/analyze?url=...  분석 결과(JSON): 기술 스택 + 메타데이터
 // - GET /api/openapi.json     OpenAPI 3.1 스펙 (라우트 정의에서 자동 생성)
 // - GET /api/docs             Scalar 문서 UI
 
@@ -7,7 +7,7 @@ import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi"
 import { Scalar } from "@scalar/hono-api-reference"
 import { cors } from "hono/cors"
 
-import { detect } from "@/lib/detect"
+import { analyzeSite } from "@/lib/detect"
 
 // ---------- 스키마 ----------
 
@@ -60,10 +60,74 @@ const Technology = z
   })
   .openapi("Technology")
 
+const MetaCheck = z
+  .object({
+    id: z.string().openapi({ example: "title" }),
+    label: z.string().openapi({ example: "Title" }),
+    status: z.enum(["pass", "warn", "fail"]),
+    detail: z.string().openapi({ example: "42 characters." }),
+  })
+  .openapi("MetaCheck")
+
+const Metadata = z
+  .object({
+    url: z.string().openapi({ description: "Final URL after redirects" }),
+    title: z.string().optional(),
+    description: z.string().optional(),
+    canonical: z.string().optional(),
+    lang: z.string().optional(),
+    charset: z.string().optional(),
+    viewport: z.string().optional(),
+    robots: z.string().optional().openapi({
+      description: '<meta name="robots"> combined with the X-Robots-Tag header',
+    }),
+    themeColor: z.string().optional(),
+    manifest: z.string().optional(),
+    icons: z.array(
+      z.object({
+        rel: z.string(),
+        href: z.string(),
+        sizes: z.string().optional(),
+      })
+    ),
+    openGraph: z
+      .record(z.string(), z.string())
+      .openapi({ example: { "og:title": "Vercel", "og:type": "website" } }),
+    twitter: z
+      .record(z.string(), z.string())
+      .openapi({ example: { "twitter:card": "summary_large_image" } }),
+    alternates: z.array(z.object({ hreflang: z.string(), href: z.string() })),
+    headings: z.object({
+      h1: z.array(z.string()),
+      counts: z
+        .array(z.number().int())
+        .openapi({ description: "Number of h1 to h6 elements, in order" }),
+    }),
+    structuredData: z.object({
+      types: z
+        .array(z.string())
+        .openapi({
+          description: "JSON-LD @type values",
+          example: ["Organization"],
+        }),
+      invalid: z
+        .number()
+        .int()
+        .openapi({ description: "JSON-LD blocks that failed to parse" }),
+    }),
+    images: z.object({
+      total: z.number().int(),
+      missingAlt: z.number().int(),
+    }),
+    checks: z.array(MetaCheck),
+  })
+  .openapi("Metadata")
+
 const AnalyzeResult = z
   .object({
     url: z.string(),
     technologies: z.array(Technology),
+    metadata: Metadata,
   })
   .openapi("AnalyzeResult")
 
@@ -74,9 +138,9 @@ const ErrorBody = z.object({ error: z.string() }).openapi("Error")
 const analyzeRoute = createRoute({
   method: "get",
   path: "/analyze",
-  summary: "Analyze a site's tech stack",
+  summary: "Analyze a site's tech stack and metadata",
   description:
-    "Detects the technologies a site uses from its HTML, response headers, cookies, JS/CSS files and DNS records. Results are sorted by category priority, most important first.",
+    "Detects the technologies a site uses from its HTML, response headers, cookies, JS/CSS files and DNS records. Results are sorted by category priority, most important first. Also returns the page's metadata (title, description, Open Graph, X/Twitter cards, JSON-LD, headings) with SEO checks.",
   request: { query: AnalyzeQuery },
   responses: {
     200: {
@@ -111,8 +175,8 @@ app.use("*", cors())
 app.openapi(analyzeRoute, async (c) => {
   const { url } = c.req.valid("query")
   try {
-    const technologies = await detect(url)
-    return c.json({ url, technologies }, 200)
+    const { technologies, metadata } = await analyzeSite(url)
+    return c.json({ url, technologies, metadata }, 200)
   } catch (e) {
     return c.json({ error: String(e) }, 502)
   }

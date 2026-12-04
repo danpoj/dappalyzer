@@ -21,36 +21,17 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { BANNER } from "@/lib/banner"
-import { cn } from "@/lib/utils"
-import { detect, type Detected } from "@/lib/detect"
+import { analyzeSite, type Detected } from "@/lib/detect"
 
 import { AnalyzeForm } from "./_components/analyze-form"
 import { AnalyzingStatus } from "./_components/analyzing-status"
 import { HideWhileAnalyzing } from "./_components/hide-while-analyzing"
+import { MetadataReport } from "./_components/metadata-report"
 import { ResultsView, ViewToggle } from "./_components/results-view"
+import { SectionLabel } from "./_components/section-label"
 
 // webappanalyzer 아이콘은 app/icons/[name]/route.ts 가 GitHub 에서 받아 내보낸다
 const iconUrl = (icon = "default.svg") => `/icons/${encodeURIComponent(icon)}`
-
-// skills.sh 의 "TRY IT NOW" 같은 모노스페이스 대문자 섹션 라벨
-function SectionLabel({
-  children,
-  className,
-}: {
-  children: React.ReactNode
-  className?: string
-}) {
-  return (
-    <h2
-      className={cn(
-        "mb-4 font-mono text-sm tracking-wide uppercase",
-        className
-      )}
-    >
-      {children}
-    </h2>
-  )
-}
 
 function Banner() {
   return (
@@ -172,9 +153,9 @@ async function Results({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
 }
 
 async function Analysis({ url }: { url: string }) {
-  let techs
+  let result
   try {
-    techs = await detect(url)
+    result = await analyzeSite(url)
   } catch (e) {
     return (
       <Alert variant="destructive">
@@ -187,10 +168,9 @@ async function Analysis({ url }: { url: string }) {
     )
   }
 
+  const { technologies: techs, metadata } = result
   const site = techs.filter((t) => !t.dnsOnly)
   const dns = techs.filter((t) => t.dnsOnly)
-
-  if (techs.length === 0) return <NothingFound url={url} />
 
   return (
     <div className="flex flex-col gap-16">
@@ -218,6 +198,8 @@ async function Analysis({ url }: { url: string }) {
           <TechResults techs={dns} />
         </section>
       )}
+      {/* 탐지된 기술이 없어도 메타데이터는 보여준다 */}
+      <MetadataReport metadata={metadata} />
     </div>
   )
 }
