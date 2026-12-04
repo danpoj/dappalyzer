@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // 크롬 확장은 별도 패키지(extension/package.json)로 빌드한다
+    "extension/**",
+    "webappanalyzer/**",
   ]),
 ]);
 

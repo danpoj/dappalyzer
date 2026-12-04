@@ -1,5 +1,6 @@
 // webappanalyzer/src 의 기술 핑거프린트를 하나의 JSON(lib/technologies.json)으로 합친다.
 // 탐지에 쓰지 않는 필드(설명, 가격 등)는 버려서 파일 크기를 줄인다.
+// js / xhr 는 서버 분석에서는 못 쓰지만 크롬 확장이 보낸 페이지 스냅샷 분석에 쓴다.
 // 실행: bun run build:tech
 
 import { readdirSync, readFileSync, writeFileSync } from "node:fs"
@@ -23,6 +24,8 @@ const KEEP = [
   "scripts",
   "dom",
   "dns",
+  "js",
+  "xhr",
   "implies",
   "requires",
   "requiresCategory",

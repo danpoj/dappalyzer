@@ -3,6 +3,8 @@
 // - GET /api/stack?url=...    기술 스택만
 // - GET /api/metadata?url=... 메타데이터만 (HTML 과 manifest 정도만 받아서 빠르다)
 // - GET /api/security?url=... 보안 헤더·쿠키 점검만 (HTML 하나만 받아서 빠르다)
+// - POST /api/stack           브라우저(크롬 확장)가 보낸 페이지 스냅샷으로 기술 스택 탐지
+// - GET /api/stack/globals    스냅샷에 담을 전역 변수 경로 목록
 // - GET /api/openapi.json     OpenAPI 3.1 스펙 (라우트 정의에서 자동 생성)
 // - GET /api/docs             Scalar 문서 UI
 
@@ -14,7 +16,9 @@ import {
   analyzeMetadata,
   analyzeSecurity,
   analyzeSite,
+  analyzeSnapshot,
   detectStack,
+  jsGlobals,
 } from "@/lib/detect"
 
 // ---------- 스키마 ----------
@@ -231,6 +235,53 @@ const SecurityResult = z
 
 const ErrorBody = z.object({ error: z.string() }).openapi("Error")
 
+// 크롬 확장이 보내는 페이지 스냅샷. Vercel 요청 본문 한도(4.5MB) 안에 들어오도록 크기를 제한한다
+const httpUrl = z
+  .string()
+  .max(2048)
+  .refine(
+    (s) => /^https?:\/\//i.test(s) && URL.canParse(s),
+    "Not an http(s) URL"
+  )
+
+const Snapshot = z
+  .object({
+    url: httpUrl.openapi({ example: "https://www.nytimes.com/" }),
+    html: z.string().max(4_000_000).openapi({
+      description: "The rendered DOM (document.documentElement.outerHTML)",
+    }),
+    headers: z.record(z.string().max(256), z.string().max(8192)).openapi({
+      description: "Response headers of the document",
+      example: { server: "Fastly" },
+    }),
+    cookies: z
+      .record(z.string().max(256), z.string().max(4096))
+      .openapi({ description: "Cookies readable from document.cookie" }),
+    scriptSrc: z.array(httpUrl).max(1000).openapi({
+      description:
+        "Script URLs loaded by the page, including ones added after load",
+    }),
+    xhr: z
+      .array(z.string().max(256))
+      .max(1000)
+      .openapi({
+        description: "Hostnames the page sent XHR / fetch requests to",
+        example: ["ib.adnxs.com"],
+      }),
+    js: z.record(z.string().max(256), z.string().max(1000)).openapi({
+      description:
+        "Values of the paths from /api/stack/globals that exist on the page",
+      example: { "pbjs.version": "v11.22.0" },
+    }),
+  })
+  .openapi("Snapshot")
+
+const GlobalsResult = z
+  .object({
+    globals: z.array(z.string()).openapi({ example: ["pbjs.version"] }),
+  })
+  .openapi("GlobalsResult")
+
 // ---------- 라우트 ----------
 
 // 모든 라우트가 같은 쿼리와 에러 응답을 쓴다
@@ -298,6 +349,41 @@ const securityRoute = route({
   schema: SecurityResult,
 })
 
+const snapshotRoute = createRoute({
+  method: "post",
+  path: "/stack",
+  summary: "Detect a site's tech stack from a browser snapshot",
+  description:
+    "Detects technologies from a page already rendered in a browser, as captured by the Dappalyzer Chrome extension. Unlike GET /stack this sees scripts added after load, JavaScript globals and XHR requests, and isn't affected by bot protection. JS and CSS files listed by the snapshot are fetched by the server.",
+  request: {
+    body: { content: { "application/json": { schema: Snapshot } } },
+  },
+  responses: {
+    200: {
+      content: { "application/json": { schema: StackResult } },
+      description: "Analysis result",
+    },
+    400: {
+      content: { "application/json": { schema: ErrorBody } },
+      description: "Invalid snapshot",
+    },
+  },
+})
+
+const globalsRoute = createRoute({
+  method: "get",
+  path: "/stack/globals",
+  summary: "List the JavaScript globals a snapshot should read",
+  description:
+    "Property paths on window (for example pbjs.version) that fingerprints check. A snapshot reports the value of each one that exists on the page.",
+  responses: {
+    200: {
+      content: { "application/json": { schema: GlobalsResult } },
+      description: "Global variable paths",
+    },
+  },
+})
+
 export const app = new OpenAPIHono({
   // 검증 실패를 다른 에러와 같은 { error } 형태로 돌려준다
   defaultHook: (result, c) => {
@@ -330,6 +416,18 @@ app.openapi(stackRoute, async (c) => {
   } catch (e) {
     return c.json({ error: String(e) }, 502)
   }
+})
+
+app.openapi(snapshotRoute, async (c) => {
+  const snapshot = c.req.valid("json")
+  const technologies = await analyzeSnapshot(snapshot)
+  return c.json({ url: snapshot.url, technologies }, 200)
+})
+
+app.openapi(globalsRoute, (c) => {
+  // 규칙 데이터는 배포 때만 바뀌므로 하루 동안 캐시해도 된다
+  c.header("cache-control", "public, max-age=86400")
+  return c.json({ globals: jsGlobals() }, 200)
 })
 
 app.openapi(metadataRoute, async (c) => {

@@ -4,6 +4,20 @@
 
 The same analysis is available as a public REST API.
 
+## Chrome extension
+
+The server only sees a site's first HTML response, so it misses scripts added after load and can be stopped by bot protection. The extension in [`extension/`](extension) analyzes the page you already have open instead. It sends the rendered DOM, loaded script URLs, XHR hosts, JavaScript globals and response headers to `POST /api/stack`, which matches them against the same fingerprints, including the `js` and `xhr` rules the server can't use on its own.
+
+```sh
+cd extension
+bun install
+bun run dev    # hot-reloading build in extension/.output/chrome-mv3-dev, using the local API at localhost:3000
+bun run build  # production build in extension/.output/chrome-mv3, using dappalyzer.danpoj.site
+bun run zip    # zip for the Chrome Web Store
+```
+
+To try a build in your own Chrome, open `chrome://extensions`, turn on Developer mode, click "Load unpacked" and pick `extension/.output/chrome-mv3`. Set `WXT_API_URL` to point the extension at another server.
+
 ## License
 
 Dappalyzer is licensed under the [GNU General Public License v3.0](LICENSE).

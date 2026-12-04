@@ -2,8 +2,9 @@
 // 규칙 데이터: lib/technologies.json (scripts/build-technologies.ts 로 생성, GPL-3.0)
 // 보완 규칙: lib/custom-technologies.ts
 //
-// 브라우저를 띄우지 않고 서버에서 HTML, 응답 헤더, JS/CSS 파일, DNS만 보기 때문에
-// 실행 중인 JS 를 봐야 하는 js / xhr 필드와 dom 의 properties, 그리고 certIssuer / probe / robots 는 쓰지 않는다.
+// 서버 분석(analyzeSite 등)은 브라우저를 띄우지 않고 HTML, 응답 헤더, JS/CSS 파일, DNS만 본다.
+// 실행 중인 JS 를 봐야 하는 js / xhr 필드는 크롬 확장이 보낸 페이지 스냅샷(analyzeSnapshot)에서만 쓴다.
+// dom 의 properties, certIssuer / probe / robots 는 어느 쪽에서도 쓰지 않는다.
 
 import {
   resolveCname,
@@ -46,6 +47,8 @@ export type RawTech = {
   scriptSrc?: StrOrArr
   scripts?: StrOrArr
   dom?: StrOrArr | Record<string, DomSpec>
+  js?: Record<string, StrOrArr>
+  xhr?: StrOrArr
   implies?: StrOrArr
   requires?: StrOrArr
   requiresCategory?: number | number[]
@@ -79,6 +82,8 @@ type Tech = {
   meta: Keyed[]
   dns: Keyed[]
   dom: DomRule[]
+  js: Keyed[]
+  xhr: Pattern[]
   implies: { name: string; confidence: number; version: string }[]
   requires: string[]
   requiresCategory: number[]
@@ -161,6 +166,12 @@ function compile(name: string, t: RawTech): Tech {
     meta: keyed(t.meta),
     dns: keyed(t.dns).map((k) => ({ ...k, key: k.key.toUpperCase() })),
     dom: domRules(t.dom),
+    // 전역 변수 경로는 대소문자를 구분하므로 keyed() 처럼 소문자로 바꾸지 않는다
+    js: Object.entries(t.js ?? {}).map(([key, p]) => ({
+      key,
+      patterns: patterns(p),
+    })),
+    xhr: patterns(t.xhr),
     implies: arr(t.implies).map((s) => {
       const { value, confidence, version } = parseTags(s)
       return { name: value, confidence, version }
@@ -244,6 +255,9 @@ type Page = {
   scriptSrc: string[]
   scripts: Asset[] // 외부 JS 파일 + 인라인 <script>
   css: Asset[] // 외부 CSS 파일 + 인라인 <style>
+  // 아래 둘은 브라우저(크롬 확장)에서 받은 스냅샷에만 있다. 서버 수집에서는 비어 있다
+  js: Map<string, string[]> // 전역 변수 경로 → 값 (예: "pbjs.version" → "v11.22.0")
+  xhr: string[] // XHR / fetch 요청을 보낸 호스트 이름
   // Set-Cookie 원문 (보안 점검용)
   setCookies: string[]
   // 메타데이터 아이콘 점검용. collect 에 withAppIcons 를 줬을 때만 채운다
@@ -308,6 +322,33 @@ async function collect(
     )
   }
 
+  // manifest·favicon.ico 는 JS/CSS 와 함께 받아 전체 분석 시간이 늘지 않게 한다
+  const [page, appIcons] = await Promise.all([
+    buildPage({ url: res.url, html, headers, cookies, dns, $ }),
+    withAppIcons ? probeAppIcons($, res.url, get) : {},
+  ])
+  return { ...page, setCookies, appIcons, blocked }
+}
+
+type PageParts = {
+  url: string
+  html: string
+  headers: Map<string, string[]>
+  cookies: Map<string, string[]>
+  dns: Map<string, string[]>
+  $: cheerio.CheerioAPI
+  // 브라우저에서 관측한, HTML 에는 없던 스크립트 URL (태그 관리자가 나중에 넣은 것 등)
+  extraScriptSrc?: string[]
+  js?: Map<string, string[]>
+  xhr?: string[]
+}
+
+// 서버 수집과 브라우저 스냅샷이 공통으로 쓰는 단계: HTML 을 읽고 JS/CSS 파일을 받아 Page 를 만든다
+async function buildPage(
+  parts: PageParts
+): Promise<Omit<Page, "setCookies" | "appIcons" | "blocked">> {
+  const { url, html, $ } = parts
+
   const meta = new Map<string, string[]>()
   $("meta").each((_, el) => {
     const key =
@@ -318,7 +359,7 @@ async function collect(
 
   const abs = (src: string) => {
     try {
-      return new URL(src, res.url).href
+      return new URL(src, url).href
     } catch {
       return null
     }
@@ -328,7 +369,12 @@ async function collect(
       .map((_, el) => abs($(el).attr(attr)!))
       .get()
       .filter((s): s is string => !!s)
-  const scriptSrc = urls("script[src]", "src")
+  const scriptSrc = [
+    ...new Set([
+      ...urls("script[src]", "src"),
+      ...(parts.extraScriptSrc ?? []),
+    ]),
+  ]
   // Vite / SvelteKit 등은 번들을 <link rel="modulepreload"> 로 불러온다. 내용 검사(scripts)에만 쓴다
   const preloaded = urls(
     'link[rel="modulepreload"][href], link[rel="preload"][as="script"][href]',
@@ -336,11 +382,9 @@ async function collect(
   )
   const cssHref = urls('link[rel~="stylesheet"][href]', "href")
 
-  // manifest·favicon.ico 는 JS/CSS 와 함께 받아 전체 분석 시간이 늘지 않게 한다
-  const [jsFiles, cssFiles, appIcons] = await Promise.all([
+  const [jsFiles, cssFiles] = await Promise.all([
     fetchAll([...new Set([...scriptSrc, ...preloaded])].slice(0, MAX_ASSETS)),
     fetchAll(cssHref.slice(0, MAX_ASSETS)),
-    withAppIcons ? probeAppIcons($, res.url, get) : {},
   ])
   const inlineScripts = $("script:not([src])")
     .map((_, el) => ({ url: "inline script", text: $(el).text() }))
@@ -355,19 +399,18 @@ async function collect(
   body.find("script, style, noscript, template").remove()
 
   return {
-    url: res.url,
+    url,
     html,
     text: body.text().replace(/\s+/g, " "),
-    headers,
-    cookies,
+    headers: parts.headers,
+    cookies: parts.cookies,
     meta,
-    dns,
+    dns: parts.dns,
     scriptSrc,
     scripts: [...jsFiles, ...inlineScripts],
     css: [...cssFiles, ...inlineStyles],
-    setCookies,
-    appIcons,
-    blocked,
+    js: parts.js ?? new Map(),
+    xhr: parts.xhr ?? [],
     $,
   }
 }
@@ -486,6 +529,10 @@ function analyze(t: Tech, page: Page): Hit[] {
   for (const p of t.css) {
     for (const a of page.css) if (test(p, a.text, fileName(a.url), hits)) break
   }
+  testKeyed(t.js, page.js, "js", hits)
+  for (const p of t.xhr) {
+    for (const host of page.xhr) if (test(p, host, "xhr", hits)) break
+  }
 
   for (const rule of t.dom) {
     let nodes
@@ -601,6 +648,51 @@ export async function analyzeSecurity(
     toUrl(input)
   )
   return { security: extractSecurity($, res.url, headers, setCookies), blocked }
+}
+
+// ---------- 브라우저 스냅샷 (크롬 확장) ----------
+
+// 확장이 페이지에서 값을 읽어 올 전역 변수 경로 목록 (예: "pbjs.version")
+let globals: string[] | undefined
+export function jsGlobals(): string[] {
+  globals ??= [
+    ...new Set(technologies().list.flatMap((t) => t.js.map((k) => k.key))),
+  ].sort()
+  return globals
+}
+
+// 사용자 브라우저에서 이미 렌더링된 페이지를 그대로 받으므로 봇 차단을 겪지 않고,
+// 태그 관리자가 나중에 넣은 스크립트·전역 변수·XHR 까지 볼 수 있다
+export type Snapshot = {
+  url: string
+  html: string // 렌더링된 DOM (document.documentElement.outerHTML)
+  headers: Record<string, string> // 문서 응답 헤더 (같은 출처로 다시 요청해서 읽은 값)
+  cookies: Record<string, string> // document.cookie (HttpOnly 쿠키는 빠진다)
+  scriptSrc: string[] // DOM 과 Resource Timing 에서 모은 스크립트 URL
+  xhr: string[] // XHR / fetch 요청 호스트 이름
+  js: Record<string, string> // jsGlobals() 경로 중 페이지에 있던 것의 값
+}
+
+export async function analyzeSnapshot(snap: Snapshot): Promise<Detected[]> {
+  const lower = (record: Record<string, string>) =>
+    new Map<string, string[]>(
+      Object.entries(record).map(([k, v]) => [k.toLowerCase(), [v]])
+    )
+  const [page, dns] = await Promise.all([
+    buildPage({
+      url: snap.url,
+      html: snap.html,
+      headers: lower(snap.headers),
+      cookies: lower(snap.cookies),
+      dns: new Map(),
+      $: cheerio.load(snap.html),
+      extraScriptSrc: snap.scriptSrc,
+      js: new Map(Object.entries(snap.js).map(([k, v]) => [k, [v]])),
+      xhr: [...new Set(snap.xhr)],
+    }),
+    lookupDns(new URL(snap.url).hostname),
+  ])
+  return detect({ ...page, dns, setCookies: [], appIcons: {} })
 }
 
 function detect(page: Page): Detected[] {
