@@ -1,7 +1,10 @@
 // 페이지의 메타데이터(SEO, 소셜 공유 미리보기, 구조화 데이터)를 뽑고 흔한 실수를 점검한다.
-// detect.ts 의 collect 가 이미 받아 둔 HTML(cheerio)과 응답 헤더를 그대로 쓰므로 추가 요청이 없다.
+// detect.ts 의 collect 가 이미 받아 둔 HTML(cheerio)과 응답 헤더를 그대로 쓴다.
+// 아이콘 점검에 필요한 manifest 와 /favicon.ico 만 app-icons.ts 가 따로 받아 넘겨준다.
 
 import type * as cheerio from "cheerio"
+
+import type { AppIcons, WebManifest } from "./app-icons"
 
 export type CheckStatus = "pass" | "warn" | "fail"
 
@@ -25,7 +28,11 @@ export type Metadata = {
   robots?: string
   themeColor?: string
   manifest?: string
+  // 링크된 manifest 를 받아 읽은 결과
+  webManifest?: WebManifest
   icons: { rel: string; href: string; sizes?: string }[]
+  // <link rel="icon"> 이 없을 때 브라우저가 대신 요청하는 /favicon.ico 가 있는지
+  faviconIco?: boolean
   // og:* / twitter:* 태그 (같은 키가 여럿이면 첫 번째)
   openGraph: Record<string, string>
   twitter: Record<string, string>
@@ -48,7 +55,8 @@ const length = (s: string) => [...s].length
 export function extractMetadata(
   $: cheerio.CheerioAPI,
   url: string,
-  headers: Map<string, string[]>
+  headers: Map<string, string[]>,
+  appIcons: AppIcons = {}
 ): Metadata {
   const abs = (href: string | undefined) => {
     if (!href) return undefined
@@ -122,7 +130,9 @@ export function extractMetadata(
     robots,
     themeColor: metaName("theme-color"),
     manifest: abs($('link[rel="manifest" i]').first().attr("href")),
+    webManifest: appIcons.webManifest,
     icons,
+    faviconIco: appIcons.faviconIco,
     openGraph,
     twitter,
     alternates,
@@ -282,20 +292,7 @@ function runChecks(m: Omit<Metadata, "checks">): MetaCheck[] {
     )
   else add("robots", "Indexing", "pass", m.robots ?? "No robots restrictions.")
 
-  if (m.icons.length > 0)
-    add(
-      "favicon",
-      "Favicon",
-      "pass",
-      `${m.icons.length} icon link${m.icons.length > 1 ? "s" : ""}.`
-    )
-  else
-    add(
-      "favicon",
-      "Favicon",
-      "warn",
-      'No <link rel="icon">. Browsers fall back to /favicon.ico.'
-    )
+  checkAppIcons(m, add)
 
   const { types, invalid } = m.structuredData
   if (invalid > 0)
@@ -334,4 +331,98 @@ function runChecks(m: Omit<Metadata, "checks">): MetaCheck[] {
   }
 
   return checks
+}
+
+// 브라우저 탭, iOS 홈 화면, 앱 설치(Android·데스크톱)에 쓰이는 아이콘을 따로따로 점검한다.
+// id 가 favicon / apple-touch-icon / manifest 인 점검은 화면에서 favicon 생성기 링크를 붙인다
+export const APP_ICON_CHECK_IDS = ["favicon", "apple-touch-icon", "manifest"]
+
+function checkAppIcons(
+  m: Omit<Metadata, "checks">,
+  add: (id: string, label: string, status: CheckStatus, detail: string) => void
+) {
+  const rels = (i: { rel: string }) => i.rel.split(/\s+/)
+  const tabIcons = m.icons.filter((i) => rels(i).includes("icon"))
+  const appleIcons = m.icons.filter((i) =>
+    rels(i).some((r) => r.startsWith("apple-touch-icon"))
+  )
+
+  if (tabIcons.length > 0)
+    add(
+      "favicon",
+      "Favicon",
+      "pass",
+      `${tabIcons.length} icon link${tabIcons.length > 1 ? "s" : ""}.`
+    )
+  else if (m.faviconIco)
+    add(
+      "favicon",
+      "Favicon",
+      "pass",
+      'No <link rel="icon">, but /favicon.ico is served.'
+    )
+  else
+    add(
+      "favicon",
+      "Favicon",
+      "fail",
+      'No <link rel="icon"> and no /favicon.ico. Tabs and bookmarks show a blank icon.'
+    )
+
+  if (appleIcons.length > 0)
+    add(
+      "apple-touch-icon",
+      "Apple touch icon",
+      "pass",
+      appleIcons
+        .map((i) => (i.sizes ? `${i.sizes}` : "default size"))
+        .join(", ")
+    )
+  else
+    add(
+      "apple-touch-icon",
+      "Apple touch icon",
+      "warn",
+      'No <link rel="apple-touch-icon">. Added to an iOS home screen, the site shows a screenshot unless /apple-touch-icon.png exists.'
+    )
+
+  const manifest = m.webManifest
+  if (!m.manifest)
+    add(
+      "manifest",
+      "Web app manifest",
+      "warn",
+      "No manifest. Android and desktop browsers need one to install the site as an app."
+    )
+  else if (!manifest || manifest.error)
+    add(
+      "manifest",
+      "Web app manifest",
+      "fail",
+      `The linked manifest could not be read${manifest?.error ? ` (${manifest.error})` : ""}.`
+    )
+  else {
+    const has = (size: string) =>
+      manifest.icons.some((i) =>
+        i.sizes?.split(/\s+/).some((s) => s === size || s === "any")
+      )
+    const missing = ["192x192", "512x512"].filter((s) => !has(s))
+    const maskable = manifest.icons.some((i) =>
+      i.purpose?.split(/\s+/).includes("maskable")
+    )
+    if (missing.length > 0)
+      add(
+        "manifest",
+        "Web app manifest",
+        "warn",
+        `No ${missing.join(" or ")} icon in the manifest. Install prompts need both sizes.`
+      )
+    else
+      add(
+        "manifest",
+        "Web app manifest",
+        "pass",
+        `Icons cover 192 and 512px${maskable ? ", plus a maskable icon" : "; no maskable icon, so Android may shrink it onto a white circle"}.`
+      )
+  }
 }

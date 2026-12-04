@@ -1,7 +1,7 @@
 // 공개 REST API (Hono). app/api/[[...route]]/route.ts 가 /api/* 요청을 전부 이 앱으로 넘긴다.
 // - GET /api/analyze?url=...  분석 결과(JSON): 기술 스택 + 메타데이터 + 보안 점검
 // - GET /api/stack?url=...    기술 스택만
-// - GET /api/metadata?url=... 메타데이터만 (HTML 하나만 받아서 빠르다)
+// - GET /api/metadata?url=... 메타데이터만 (HTML 과 manifest 정도만 받아서 빠르다)
 // - GET /api/security?url=... 보안 헤더·쿠키 점검만 (HTML 하나만 받아서 빠르다)
 // - GET /api/openapi.json     OpenAPI 3.1 스펙 (라우트 정의에서 자동 생성)
 // - GET /api/docs             Scalar 문서 UI
@@ -91,6 +91,25 @@ const Metadata = z
     }),
     themeColor: z.string().optional(),
     manifest: z.string().optional(),
+    webManifest: z
+      .object({
+        error: z.string().optional().openapi({
+          description: "Why the linked manifest could not be read",
+          example: "HTTP 404",
+        }),
+        name: z.string().optional(),
+        icons: z.array(
+          z.object({
+            src: z.string(),
+            sizes: z.string().optional(),
+            purpose: z.string().optional(),
+          })
+        ),
+      })
+      .optional()
+      .openapi({
+        description: "The linked web app manifest, fetched and parsed",
+      }),
     icons: z.array(
       z.object({
         rel: z.string(),
@@ -98,6 +117,10 @@ const Metadata = z
         sizes: z.string().optional(),
       })
     ),
+    faviconIco: z.boolean().optional().openapi({
+      description:
+        'Whether /favicon.ico is served. Only checked when the page has no <link rel="icon">',
+    }),
     openGraph: z
       .record(z.string(), z.string())
       .openapi({ example: { "og:title": "Vercel", "og:type": "website" } }),
@@ -224,7 +247,7 @@ const route = <S extends z.ZodType>(opts: {
 const STACK_DESCRIPTION =
   "Detects the technologies a site uses from its HTML, response headers, cookies, JS/CSS files and DNS records. Results are sorted by category priority, most important first."
 const METADATA_DESCRIPTION =
-  "Returns the page's metadata (title, description, canonical, Open Graph, X/Twitter cards, JSON-LD, headings, icons) with SEO checks."
+  "Returns the page's metadata (title, description, canonical, Open Graph, X/Twitter cards, JSON-LD, headings, icons and the web app manifest) with SEO checks."
 
 const SECURITY_DESCRIPTION =
   "Checks the page's security headers (HSTS, CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, COOP), version disclosure and cookie flags, and grades the result from A+ to F."

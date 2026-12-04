@@ -16,6 +16,7 @@ import {
 import * as cheerio from "cheerio"
 
 import { CUSTOM } from "./custom-technologies"
+import { probeAppIcons, type AppIcons } from "./app-icons"
 import { extractMetadata, type Metadata } from "./metadata"
 import { extractSecurity, type Security } from "./security"
 import data from "./technologies.json"
@@ -244,6 +245,8 @@ type Page = {
   css: Asset[] // 외부 CSS 파일 + 인라인 <style>
   // Set-Cookie 원문 (보안 점검용)
   setCookies: string[]
+  // 메타데이터 아이콘 점검용. collect 에 withAppIcons 를 줬을 때만 채운다
+  appIcons: AppIcons
   $: cheerio.CheerioAPI
 }
 
@@ -282,7 +285,10 @@ async function fetchDocument(url: string) {
   return { res, html, headers, setCookies, $: cheerio.load(html) }
 }
 
-async function collect(input: string): Promise<Page> {
+async function collect(
+  input: string,
+  { withAppIcons = false } = {}
+): Promise<Page> {
   const url = toUrl(input)
   const [{ res, html, headers, setCookies, $ }, dns] = await Promise.all([
     fetchDocument(url),
@@ -328,9 +334,11 @@ async function collect(input: string): Promise<Page> {
   )
   const cssHref = urls('link[rel~="stylesheet"][href]', "href")
 
-  const [jsFiles, cssFiles] = await Promise.all([
+  // manifest·favicon.ico 는 JS/CSS 와 함께 받아 전체 분석 시간이 늘지 않게 한다
+  const [jsFiles, cssFiles, appIcons] = await Promise.all([
     fetchAll([...new Set([...scriptSrc, ...preloaded])].slice(0, MAX_ASSETS)),
     fetchAll(cssHref.slice(0, MAX_ASSETS)),
+    withAppIcons ? probeAppIcons($, res.url, get) : {},
   ])
   const inlineScripts = $("script:not([src])")
     .map((_, el) => ({ url: "inline script", text: $(el).text() }))
@@ -356,6 +364,7 @@ async function collect(input: string): Promise<Page> {
     scripts: [...jsFiles, ...inlineScripts],
     css: [...cssFiles, ...inlineStyles],
     setCookies,
+    appIcons,
     $,
   }
 }
@@ -554,10 +563,10 @@ export type SiteAnalysis = {
 
 // 페이지를 한 번만 받아서 기술 탐지, 메타데이터, 보안 점검에 함께 쓴다
 export async function analyzeSite(input: string): Promise<SiteAnalysis> {
-  const page = await collect(input)
+  const page = await collect(input, { withAppIcons: true })
   return {
     technologies: detect(page),
-    metadata: extractMetadata(page.$, page.url, page.headers),
+    metadata: extractMetadata(page.$, page.url, page.headers, page.appIcons),
     security: extractSecurity(page.$, page.url, page.headers, page.setCookies),
   }
 }
@@ -567,10 +576,11 @@ export async function detectStack(input: string): Promise<Detected[]> {
   return detect(await collect(input))
 }
 
-// 메타데이터만: HTML 하나만 받으므로 JS/CSS 파일과 DNS 조회를 건너뛰어 훨씬 빠르다
+// 메타데이터만: HTML 과 아이콘 점검용 manifest·favicon.ico 만 받고 JS/CSS 파일과 DNS 조회는 건너뛰어 훨씬 빠르다
 export async function analyzeMetadata(input: string): Promise<Metadata> {
   const { res, headers, $ } = await fetchDocument(toUrl(input))
-  return extractMetadata($, res.url, headers)
+  const appIcons = await probeAppIcons($, res.url, get)
+  return extractMetadata($, res.url, headers, appIcons)
 }
 
 // 보안 점검만: 메타데이터와 마찬가지로 HTML 문서의 응답 헤더만 있으면 된다

@@ -1,3 +1,4 @@
+import Link from "next/link"
 import {
   IconAlertTriangle,
   IconCircleCheck,
@@ -37,7 +38,18 @@ const STATUS: Record<
 // 실패 → 경고 → 통과 순으로 보여준다
 const ORDER: CheckStatus[] = ["fail", "warn", "pass"]
 
-export function Checks({ checks }: { checks: MetaCheck[] }) {
+// 통과하지 못한 점검 아래에 붙이는 "고치러 가기" 링크 (점검 id 기준)
+export type CheckActions = Partial<
+  Record<string, { label: string; href: string }>
+>
+
+export function Checks({
+  checks,
+  actions,
+}: {
+  checks: MetaCheck[]
+  actions?: CheckActions
+}) {
   const sorted = [...checks].sort(
     (a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status)
   )
@@ -56,6 +68,7 @@ export function Checks({ checks }: { checks: MetaCheck[] }) {
       <ul className="flex flex-col">
         {sorted.map((c) => {
           const { Icon, className } = STATUS[c.status]
+          const action = c.status !== "pass" ? actions?.[c.id] : undefined
           return (
             <li key={c.id} className="flex gap-3 border-b py-2.5 last:border-0">
               <Icon
@@ -67,6 +80,14 @@ export function Checks({ checks }: { checks: MetaCheck[] }) {
                 <p className="text-sm break-words text-muted-foreground">
                   {c.detail}
                 </p>
+                {action && (
+                  <Link
+                    href={action.href}
+                    className="mt-1 inline-block font-mono text-xs tracking-wide uppercase underline-offset-4 hover:underline"
+                  >
+                    {action.label} →
+                  </Link>
+                )}
               </div>
             </li>
           )

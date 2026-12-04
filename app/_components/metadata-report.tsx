@@ -1,11 +1,19 @@
 import { IconPhotoOff } from "@tabler/icons-react"
 
 import { Badge } from "@/components/ui/badge"
-import type { Metadata } from "@/lib/metadata"
+import { APP_ICON_CHECK_IDS, type Metadata } from "@/lib/metadata"
 
-import { Checks, Subheading } from "./check-list"
+import { Checks, Subheading, type CheckActions } from "./check-list"
 import { ImageLink } from "./image-link"
 import { SectionLabel } from "./section-label"
+
+// 아이콘 점검에 실패하면 favicon 생성기로 보낸다
+const ICON_ACTIONS: CheckActions = Object.fromEntries(
+  APP_ICON_CHECK_IDS.map((id) => [
+    id,
+    { label: "Generate missing icons", href: "/favicon-gen" },
+  ])
+)
 
 // 서버 컴포넌트: lib/metadata.ts 가 뽑은 메타데이터를 미리보기 카드, 점검 목록, 태그 표로 보여준다
 export function MetadataReport({ metadata: m }: { metadata: Metadata }) {
@@ -15,7 +23,7 @@ export function MetadataReport({ metadata: m }: { metadata: Metadata }) {
         <SectionLabel>Metadata</SectionLabel>
         <div className="grid items-start gap-6 md:grid-cols-2">
           <SocialPreview metadata={m} />
-          <Checks checks={m.checks} />
+          <Checks checks={m.checks} actions={ICON_ACTIONS} />
         </div>
       </div>
 
