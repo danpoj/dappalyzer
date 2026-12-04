@@ -324,7 +324,11 @@ app.doc31("/openapi.json", (c) => ({
 
 app.get(
   "/docs",
-  Scalar({ url: "/api/openapi.json", pageTitle: "Dappalyzer API" })
+  Scalar({
+    url: "/api/openapi.json",
+    pageTitle: "Dappalyzer API",
+    darkMode: true,
+  })
 )
 
 app.notFound((c) => c.json({ error: "Not found" }, 404))

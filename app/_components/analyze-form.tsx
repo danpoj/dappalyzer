@@ -1,6 +1,6 @@
 "use client"
 
-import { IconSearch, IconWand } from "@tabler/icons-react"
+import { IconSearch } from "@tabler/icons-react"
 import Form from "next/form"
 import { useSearchParams } from "next/navigation"
 import { Suspense, useState } from "react"
@@ -11,6 +11,8 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group"
+
+import { BrandMark } from "./brand-mark"
 
 // next/form 은 클라이언트 내비게이션(transition)으로 /?url= 로 이동해 ViewTransition 이 동작한다
 export function AnalyzeForm() {
@@ -58,7 +60,7 @@ function AnalyzeButton({ disabled }: { disabled?: boolean }) {
       disabled={disabled}
     >
       Analyze
-      <IconWand data-icon="inline-end" />
+      <BrandMark data-icon="inline-end" />
     </InputGroupButton>
   )
 }
