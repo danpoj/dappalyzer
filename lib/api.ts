@@ -235,40 +235,41 @@ const SecurityResult = z
 
 const ErrorBody = z.object({ error: z.string() }).openapi("Error")
 
-// 크롬 확장이 보내는 페이지 스냅샷. Vercel 요청 본문 한도(4.5MB) 안에 들어오도록 크기를 제한한다
-const httpUrl = z
-  .string()
-  .max(2048)
-  .refine(
-    (s) => /^https?:\/\//i.test(s) && URL.canParse(s),
-    "Not an http(s) URL"
-  )
-
+// 크롬 확장이 보내는 페이지 스냅샷.
+// 광고 스크립트 URL 처럼 한 항목만 유난히 길어도 요청 전체를 거절하지 않도록, 여기서는 형태만 검사하고
+// 너무 긴 항목은 analyzeSnapshot 이 버리거나 자른다. 전체 크기는 Vercel 요청 본문 한도(4.5MB)가 막는다
 const Snapshot = z
   .object({
-    url: httpUrl.openapi({ example: "https://www.nytimes.com/" }),
+    url: z
+      .string()
+      .max(8192)
+      .refine(
+        (s) => /^https?:\/\//i.test(s) && URL.canParse(s),
+        "Not an http(s) URL"
+      )
+      .openapi({ example: "https://www.nytimes.com/" }),
     html: z.string().max(4_000_000).openapi({
       description: "The rendered DOM (document.documentElement.outerHTML)",
     }),
-    headers: z.record(z.string().max(256), z.string().max(8192)).openapi({
+    headers: z.record(z.string(), z.string()).openapi({
       description: "Response headers of the document",
       example: { server: "Fastly" },
     }),
     cookies: z
-      .record(z.string().max(256), z.string().max(4096))
+      .record(z.string(), z.string())
       .openapi({ description: "Cookies readable from document.cookie" }),
-    scriptSrc: z.array(httpUrl).max(1000).openapi({
+    scriptSrc: z.array(z.string()).max(5000).openapi({
       description:
-        "Script URLs loaded by the page, including ones added after load",
+        "Script URLs loaded by the page, including ones added after load. Entries that aren't http(s) URLs or are longer than 2048 characters are ignored.",
     }),
     xhr: z
-      .array(z.string().max(256))
-      .max(1000)
+      .array(z.string())
+      .max(5000)
       .openapi({
         description: "Hostnames the page sent XHR / fetch requests to",
         example: ["ib.adnxs.com"],
       }),
-    js: z.record(z.string().max(256), z.string().max(1000)).openapi({
+    js: z.record(z.string(), z.string()).openapi({
       description:
         "Values of the paths from /api/stack/globals that exist on the page",
       example: { "pbjs.version": "v11.22.0" },

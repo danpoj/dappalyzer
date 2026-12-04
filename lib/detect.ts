@@ -673,22 +673,31 @@ export type Snapshot = {
   js: Record<string, string> // jsGlobals() 경로 중 페이지에 있던 것의 값
 }
 
+// 브라우저가 보낸 값이라 길이를 믿을 수 없다. 정규식 매칭 시간이 튀지 않도록 자르고, 쓸 수 없는 항목은 버린다
+const MAX_URL = 2048
+const clipRecord = (record: Record<string, string>, max: number) =>
+  Object.entries(record).map(
+    ([k, v]) => [k.slice(0, 256), v.slice(0, max)] as [string, string]
+  )
+const isHttpUrl = (s: string) =>
+  s.length <= MAX_URL && /^https?:\/\//i.test(s) && URL.canParse(s)
+
 export async function analyzeSnapshot(snap: Snapshot): Promise<Detected[]> {
-  const lower = (record: Record<string, string>) =>
+  const lower = (record: Record<string, string>, max: number) =>
     new Map<string, string[]>(
-      Object.entries(record).map(([k, v]) => [k.toLowerCase(), [v]])
+      clipRecord(record, max).map(([k, v]) => [k.toLowerCase(), [v]])
     )
   const [page, dns] = await Promise.all([
     buildPage({
       url: snap.url,
       html: snap.html,
-      headers: lower(snap.headers),
-      cookies: lower(snap.cookies),
+      headers: lower(snap.headers, 8192),
+      cookies: lower(snap.cookies, 4096),
       dns: new Map(),
       $: cheerio.load(snap.html),
-      extraScriptSrc: snap.scriptSrc,
-      js: new Map(Object.entries(snap.js).map(([k, v]) => [k, [v]])),
-      xhr: [...new Set(snap.xhr)],
+      extraScriptSrc: snap.scriptSrc.filter(isHttpUrl),
+      js: new Map(clipRecord(snap.js, 1000).map(([k, v]) => [k, [v]])),
+      xhr: [...new Set(snap.xhr.filter((h) => h.length <= 253))],
     }),
     lookupDns(new URL(snap.url).hostname),
   ])

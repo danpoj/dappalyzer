@@ -13,7 +13,8 @@ export type PageData = {
 
 // 확장의 격리된 환경(ISOLATED world)에서 실행: DOM, 쿠키, 네트워크 기록, 문서 응답 헤더를 모은다
 export async function collectPage(maxHtml: number): Promise<PageData> {
-  const http = (u: string) => /^https?:\/\//i.test(u)
+  // 서버는 2048자가 넘는 URL 을 버리므로 보내지 않는다 (광고 스크립트에 아주 긴 쿼리가 붙는 경우가 있다)
+  const http = (u: string) => u.length <= 2048 && /^https?:\/\//i.test(u)
 
   // 처음 HTML 이 아니라 지금 렌더링된 DOM 을 보낸다 (나중에 추가된 태그까지 포함)
   const html = document.documentElement.outerHTML.slice(0, maxHtml)
