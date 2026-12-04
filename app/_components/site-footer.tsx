@@ -29,6 +29,10 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
     ],
   },
   {
+    title: "Tools",
+    links: [{ label: "Favicon generator", href: "/favicon-gen" }],
+  },
+  {
     title: "API",
     links: [
       { label: "Reference", href: "/api/docs", external: true },
@@ -116,7 +120,7 @@ export function SiteFooter() {
           </dl>
         </div>
 
-        <nav className="grid grid-cols-2 gap-8 text-sm md:gap-16">
+        <nav className="grid grid-cols-2 gap-8 text-sm sm:grid-cols-3 md:gap-16">
           {COLUMNS.map((col) => (
             <div key={col.title} className="flex flex-col gap-3">
               <h3 className="font-mono text-xs tracking-wide text-foreground uppercase">

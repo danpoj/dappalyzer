@@ -15,6 +15,15 @@ export function SiteHeader() {
         Dappalyzer
       </Link>
       <nav className="flex items-center gap-1">
+        <Link
+          href="/favicon-gen"
+          className={buttonVariants({
+            variant: "ghost",
+            className: "font-mono tracking-wide uppercase",
+          })}
+        >
+          Favicon
+        </Link>
         <a
           href={REPO_URL}
           target="_blank"
