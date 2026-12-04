@@ -266,17 +266,24 @@ function push(map: Map<string, string[]>, key: string, value: string) {
   else map.set(key, [value])
 }
 
-async function collect(input: string): Promise<Page> {
-  const url = /^https?:\/\//i.test(input) ? input : `https://${input}`
-  const [res, dns] = await Promise.all([
-    get(url),
-    lookupDns(new URL(url).hostname),
-  ])
-  const html = await res.text()
-  const $ = cheerio.load(html)
+const toUrl = (input: string) =>
+  /^https?:\/\//i.test(input) ? input : `https://${input}`
 
+// HTML 문서와 응답 헤더만 받는다. 메타데이터 분석은 여기까지만 필요하다
+async function fetchDocument(url: string) {
+  const res = await get(url)
+  const html = await res.text()
   const headers = new Map<string, string[]>()
   res.headers.forEach((value, key) => push(headers, key.toLowerCase(), value))
+  return { res, html, headers, $: cheerio.load(html) }
+}
+
+async function collect(input: string): Promise<Page> {
+  const url = toUrl(input)
+  const [{ res, html, headers, $ }, dns] = await Promise.all([
+    fetchDocument(url),
+    lookupDns(new URL(url).hostname),
+  ])
 
   const cookies = new Map<string, string[]>()
   for (const c of res.headers.getSetCookie()) {
@@ -543,6 +550,17 @@ export async function analyzeSite(input: string): Promise<SiteAnalysis> {
     technologies: detect(page),
     metadata: extractMetadata(page.$, page.url, page.headers),
   }
+}
+
+// 기술 스택만: 기술 탐지에는 HTML, 헤더, JS/CSS, DNS 가 모두 필요하다
+export async function detectStack(input: string): Promise<Detected[]> {
+  return detect(await collect(input))
+}
+
+// 메타데이터만: HTML 하나만 받으므로 JS/CSS 파일과 DNS 조회를 건너뛰어 훨씬 빠르다
+export async function analyzeMetadata(input: string): Promise<Metadata> {
+  const { res, headers, $ } = await fetchDocument(toUrl(input))
+  return extractMetadata($, res.url, headers)
 }
 
 function detect(page: Page): Detected[] {

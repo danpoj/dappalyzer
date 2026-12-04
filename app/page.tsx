@@ -66,14 +66,26 @@ function Banner() {
   )
 }
 
+const API_ENDPOINTS = [
+  { path: "/api/analyze", note: "stack + metadata" },
+  { path: "/api/stack", note: "stack only" },
+  { path: "/api/metadata", note: "metadata only, fastest" },
+]
+
 // 같은 분석을 JSON 으로 받는 공개 API 안내 (lib/api.ts)
 function ApiUsage() {
   return (
     <div className="flex flex-col gap-3 text-sm text-muted-foreground">
       <p>The same analysis is available over a public REST API.</p>
-      <pre className="overflow-x-auto rounded-lg border bg-muted/40 px-4 py-3 font-mono text-xs text-foreground">
-        <span className="text-muted-foreground">GET</span>{" "}
-        /api/analyze?url=vercel.com
+      <pre className="overflow-x-auto rounded-lg border bg-muted/40 px-4 py-3 font-mono text-xs leading-relaxed text-foreground">
+        {API_ENDPOINTS.map(({ path, note }) => (
+          <span key={path} className="block">
+            <span className="text-muted-foreground">GET</span> {path}
+            <span className="text-muted-foreground">?url=vercel.com</span>
+            {"  "}
+            <span className="text-muted-foreground"># {note}</span>
+          </span>
+        ))}
       </pre>
       <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs tracking-wide uppercase">
         <a

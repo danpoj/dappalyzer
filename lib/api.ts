@@ -1,5 +1,7 @@
 // 공개 REST API (Hono). app/api/[[...route]]/route.ts 가 /api/* 요청을 전부 이 앱으로 넘긴다.
 // - GET /api/analyze?url=...  분석 결과(JSON): 기술 스택 + 메타데이터
+// - GET /api/stack?url=...    기술 스택만
+// - GET /api/metadata?url=... 메타데이터만 (HTML 하나만 받아서 빠르다)
 // - GET /api/openapi.json     OpenAPI 3.1 스펙 (라우트 정의에서 자동 생성)
 // - GET /api/docs             Scalar 문서 UI
 
@@ -7,7 +9,7 @@ import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi"
 import { Scalar } from "@scalar/hono-api-reference"
 import { cors } from "hono/cors"
 
-import { analyzeSite } from "@/lib/detect"
+import { analyzeMetadata, analyzeSite, detectStack } from "@/lib/detect"
 
 // ---------- 스키마 ----------
 
@@ -104,12 +106,10 @@ const Metadata = z
         .openapi({ description: "Number of h1 to h6 elements, in order" }),
     }),
     structuredData: z.object({
-      types: z
-        .array(z.string())
-        .openapi({
-          description: "JSON-LD @type values",
-          example: ["Organization"],
-        }),
+      types: z.array(z.string()).openapi({
+        description: "JSON-LD @type values",
+        example: ["Organization"],
+      }),
       invalid: z
         .number()
         .int()
@@ -131,31 +131,77 @@ const AnalyzeResult = z
   })
   .openapi("AnalyzeResult")
 
+const StackResult = z
+  .object({
+    url: z.string(),
+    technologies: z.array(Technology),
+  })
+  .openapi("StackResult")
+
+const MetadataResult = z
+  .object({
+    url: z.string(),
+    metadata: Metadata,
+  })
+  .openapi("MetadataResult")
+
 const ErrorBody = z.object({ error: z.string() }).openapi("Error")
 
 // ---------- 라우트 ----------
 
-const analyzeRoute = createRoute({
-  method: "get",
+// 세 라우트가 같은 쿼리와 에러 응답을 쓴다
+const route = <S extends z.ZodType>(opts: {
+  path: string
+  summary: string
+  description: string
+  schema: S
+}) =>
+  createRoute({
+    method: "get",
+    path: opts.path,
+    summary: opts.summary,
+    description: opts.description,
+    request: { query: AnalyzeQuery },
+    responses: {
+      200: {
+        content: { "application/json": { schema: opts.schema } },
+        description: "Analysis result",
+      },
+      400: {
+        content: { "application/json": { schema: ErrorBody } },
+        description: "Invalid url",
+      },
+      502: {
+        content: { "application/json": { schema: ErrorBody } },
+        description: "Could not fetch the target site",
+      },
+    },
+  })
+
+const STACK_DESCRIPTION =
+  "Detects the technologies a site uses from its HTML, response headers, cookies, JS/CSS files and DNS records. Results are sorted by category priority, most important first."
+const METADATA_DESCRIPTION =
+  "Returns the page's metadata (title, description, canonical, Open Graph, X/Twitter cards, JSON-LD, headings, icons) with SEO checks."
+
+const analyzeRoute = route({
   path: "/analyze",
   summary: "Analyze a site's tech stack and metadata",
-  description:
-    "Detects the technologies a site uses from its HTML, response headers, cookies, JS/CSS files and DNS records. Results are sorted by category priority, most important first. Also returns the page's metadata (title, description, Open Graph, X/Twitter cards, JSON-LD, headings) with SEO checks.",
-  request: { query: AnalyzeQuery },
-  responses: {
-    200: {
-      content: { "application/json": { schema: AnalyzeResult } },
-      description: "Analysis result",
-    },
-    400: {
-      content: { "application/json": { schema: ErrorBody } },
-      description: "Invalid url",
-    },
-    502: {
-      content: { "application/json": { schema: ErrorBody } },
-      description: "Could not fetch the target site",
-    },
-  },
+  description: `${STACK_DESCRIPTION} Also includes the page's metadata, the same as /metadata. The page is fetched once for both.`,
+  schema: AnalyzeResult,
+})
+
+const stackRoute = route({
+  path: "/stack",
+  summary: "Detect a site's tech stack",
+  description: STACK_DESCRIPTION,
+  schema: StackResult,
+})
+
+const metadataRoute = route({
+  path: "/metadata",
+  summary: "Read a site's metadata",
+  description: `${METADATA_DESCRIPTION} Only the HTML document is fetched, so this is much faster than /analyze or /stack.`,
+  schema: MetadataResult,
 })
 
 export const app = new OpenAPIHono({
@@ -182,13 +228,33 @@ app.openapi(analyzeRoute, async (c) => {
   }
 })
 
+app.openapi(stackRoute, async (c) => {
+  const { url } = c.req.valid("query")
+  try {
+    const technologies = await detectStack(url)
+    return c.json({ url, technologies }, 200)
+  } catch (e) {
+    return c.json({ error: String(e) }, 502)
+  }
+})
+
+app.openapi(metadataRoute, async (c) => {
+  const { url } = c.req.valid("query")
+  try {
+    const metadata = await analyzeMetadata(url)
+    return c.json({ url, metadata }, 200)
+  } catch (e) {
+    return c.json({ error: String(e) }, 502)
+  }
+})
+
 app.doc31("/openapi.json", (c) => ({
   openapi: "3.1.0",
   info: {
     title: "Dappalyzer API",
     version: "1.0.0",
     description:
-      "Uncover the frameworks, hosting, analytics and CDNs behind any website.",
+      "Uncover the frameworks, hosting, analytics and CDNs behind any website, and check its metadata.",
   },
   servers: [{ url: new URL(c.req.url).origin }],
 }))
