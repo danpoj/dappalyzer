@@ -203,7 +203,7 @@ function TagList({
               key={`${key}-${i}`}
               className="grid grid-cols-[minmax(0,9rem)_1fr] gap-4 border-b py-2 text-sm last:border-0"
             >
-              <dt className="truncate font-mono text-xs leading-5 text-muted-foreground">
+              <dt className="min-w-0 wrap-break-word font-mono text-xs leading-5 text-muted-foreground">
                 {key}
               </dt>
               <dd className="min-w-0 break-words">
