@@ -8,12 +8,18 @@ import {
   UnsupportedPageError,
   type Technology,
 } from "@/lib/analyze"
+import { readCache, writeCache } from "@/lib/cache"
 
 type State =
   | { status: "loading"; step: "reading" | "matching" }
   | { status: "unsupported" }
   | { status: "error"; message: string }
-  | { status: "done"; url: string; technologies: Technology[] }
+  | {
+      status: "done"
+      url: string
+      technologies: Technology[]
+      analyzedAt: number
+    }
 
 const STEP_LABEL = {
   reading: "Reading page…",
@@ -42,11 +48,29 @@ export function App() {
       if (!active?.id || !active.url || !/^https?:/.test(active.url))
         return set({ status: "unsupported" })
       if (!cancelled) setTab({ id: active.id, url: active.url })
+
+      // 팝업을 다시 열었을 때는 저장해 둔 결과를 그대로 쓴다. 새로고침 버튼(run > 0)을 누르면 다시 분석한다
+      if (run === 0) {
+        const cached = await readCache(active.id, active.url).catch(
+          () => undefined
+        )
+        if (cached) return set({ status: "done", ...cached })
+      }
+
       try {
         const result = await analyzeTab(active.id, (step) =>
           set({ status: "loading", step })
         )
-        set({ status: "done", ...result })
+        const done = {
+          url: result.url,
+          technologies: result.technologies,
+          analyzedAt: Date.now(),
+        }
+        set({ status: "done", ...done })
+        // 팝업이 닫히면 이 코드도 멈추므로, 분석이 끝나기 전에 닫으면 다음에 열 때 다시 분석한다
+        await writeCache(active.id, { ...done, url: active.url }).catch(
+          () => {}
+        )
       } catch (e) {
         set(
           e instanceof UnsupportedPageError
@@ -87,7 +111,7 @@ export function App() {
         )}
       </main>
       {state.status === "done" && (
-        <footer className="border-t px-4 py-2.5">
+        <footer className="flex items-center justify-between gap-3 border-t px-4 py-2.5">
           <a
             href={reportUrl(state.url)}
             target="_blank"
@@ -96,6 +120,16 @@ export function App() {
           >
             Metadata &amp; security report →
           </a>
+          <time
+            dateTime={new Date(state.analyzedAt).toISOString()}
+            title="Click the refresh button to analyze again"
+            className="shrink-0 font-mono text-xs text-muted-foreground"
+          >
+            {new Date(state.analyzedAt).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </time>
         </footer>
       )}
     </div>
