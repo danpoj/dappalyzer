@@ -17,6 +17,7 @@ import * as cheerio from "cheerio"
 
 import { CUSTOM } from "./custom-technologies"
 import { extractMetadata, type Metadata } from "./metadata"
+import { extractSecurity, type Security } from "./security"
 import data from "./technologies.json"
 
 // ---------- 규칙 데이터 형식 (webappanalyzer/schema.json 참고) ----------
@@ -241,6 +242,8 @@ type Page = {
   scriptSrc: string[]
   scripts: Asset[] // 외부 JS 파일 + 인라인 <script>
   css: Asset[] // 외부 CSS 파일 + 인라인 <style>
+  // Set-Cookie 원문 (보안 점검용)
+  setCookies: string[]
   $: cheerio.CheerioAPI
 }
 
@@ -269,24 +272,25 @@ function push(map: Map<string, string[]>, key: string, value: string) {
 const toUrl = (input: string) =>
   /^https?:\/\//i.test(input) ? input : `https://${input}`
 
-// HTML 문서와 응답 헤더만 받는다. 메타데이터 분석은 여기까지만 필요하다
+// HTML 문서와 응답 헤더만 받는다. 메타데이터·보안 분석은 여기까지만 필요하다
 async function fetchDocument(url: string) {
   const res = await get(url)
   const html = await res.text()
   const headers = new Map<string, string[]>()
   res.headers.forEach((value, key) => push(headers, key.toLowerCase(), value))
-  return { res, html, headers, $: cheerio.load(html) }
+  const setCookies = res.headers.getSetCookie()
+  return { res, html, headers, setCookies, $: cheerio.load(html) }
 }
 
 async function collect(input: string): Promise<Page> {
   const url = toUrl(input)
-  const [{ res, html, headers, $ }, dns] = await Promise.all([
+  const [{ res, html, headers, setCookies, $ }, dns] = await Promise.all([
     fetchDocument(url),
     lookupDns(new URL(url).hostname),
   ])
 
   const cookies = new Map<string, string[]>()
-  for (const c of res.headers.getSetCookie()) {
+  for (const c of setCookies) {
     const [pair] = c.split(";")
     const i = pair.indexOf("=")
     push(
@@ -351,6 +355,7 @@ async function collect(input: string): Promise<Page> {
     scriptSrc,
     scripts: [...jsFiles, ...inlineScripts],
     css: [...cssFiles, ...inlineStyles],
+    setCookies,
     $,
   }
 }
@@ -541,14 +546,19 @@ type Found = {
   dnsOnly: boolean
 }
 
-export type SiteAnalysis = { technologies: Detected[]; metadata: Metadata }
+export type SiteAnalysis = {
+  technologies: Detected[]
+  metadata: Metadata
+  security: Security
+}
 
-// 페이지를 한 번만 받아서 기술 탐지와 메타데이터 분석에 함께 쓴다
+// 페이지를 한 번만 받아서 기술 탐지, 메타데이터, 보안 점검에 함께 쓴다
 export async function analyzeSite(input: string): Promise<SiteAnalysis> {
   const page = await collect(input)
   return {
     technologies: detect(page),
     metadata: extractMetadata(page.$, page.url, page.headers),
+    security: extractSecurity(page.$, page.url, page.headers, page.setCookies),
   }
 }
 
@@ -561,6 +571,12 @@ export async function detectStack(input: string): Promise<Detected[]> {
 export async function analyzeMetadata(input: string): Promise<Metadata> {
   const { res, headers, $ } = await fetchDocument(toUrl(input))
   return extractMetadata($, res.url, headers)
+}
+
+// 보안 점검만: 메타데이터와 마찬가지로 HTML 문서의 응답 헤더만 있으면 된다
+export async function analyzeSecurity(input: string): Promise<Security> {
+  const { res, headers, setCookies, $ } = await fetchDocument(toUrl(input))
+  return extractSecurity($, res.url, headers, setCookies)
 }
 
 function detect(page: Page): Detected[] {

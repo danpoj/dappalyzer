@@ -1,14 +1,9 @@
-import {
-  IconAlertTriangle,
-  IconCircleCheck,
-  IconCircleX,
-  IconPhotoOff,
-} from "@tabler/icons-react"
+import { IconPhotoOff } from "@tabler/icons-react"
 
 import { Badge } from "@/components/ui/badge"
-import type { CheckStatus, Metadata } from "@/lib/metadata"
-import { cn } from "@/lib/utils"
+import type { Metadata } from "@/lib/metadata"
 
+import { Checks, Subheading } from "./check-list"
 import { ImageLink } from "./image-link"
 import { SectionLabel } from "./section-label"
 
@@ -50,7 +45,6 @@ export function MetadataReport({ metadata: m }: { metadata: Metadata }) {
           <TagList title="Open Graph" rows={Object.entries(m.openGraph)} />
           <TagList title="X / Twitter" rows={Object.entries(m.twitter)} />
         </div>
-        <Headings headings={m.headings} />
         <div className="flex flex-col gap-10">
           <StructuredData types={m.structuredData.types} />
           {m.alternates.length > 0 && (
@@ -62,14 +56,6 @@ export function MetadataReport({ metadata: m }: { metadata: Metadata }) {
         </div>
       </div>
     </section>
-  )
-}
-
-function Subheading({ children }: { children: React.ReactNode }) {
-  return (
-    <h3 className="mb-3 font-mono text-xs tracking-wide text-muted-foreground uppercase">
-      {children}
-    </h3>
   )
 }
 
@@ -124,65 +110,6 @@ function SocialPreview({ metadata: m }: { metadata: Metadata }) {
   )
 }
 
-const STATUS: Record<
-  CheckStatus,
-  { Icon: typeof IconCircleCheck; className: string; label: string }
-> = {
-  pass: {
-    Icon: IconCircleCheck,
-    className: "text-emerald-600 dark:text-emerald-400",
-    label: "passed",
-  },
-  warn: {
-    Icon: IconAlertTriangle,
-    className: "text-amber-600 dark:text-amber-400",
-    label: "warnings",
-  },
-  fail: { Icon: IconCircleX, className: "text-destructive", label: "failed" },
-}
-
-// 실패 → 경고 → 통과 순으로 보여준다
-const ORDER: CheckStatus[] = ["fail", "warn", "pass"]
-
-function Checks({ checks }: { checks: Metadata["checks"] }) {
-  const sorted = [...checks].sort(
-    (a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status)
-  )
-  const count = (s: CheckStatus) => checks.filter((c) => c.status === s).length
-
-  return (
-    <div>
-      <Subheading>
-        Checks ·{" "}
-        {[...ORDER]
-          .reverse()
-          .filter((s) => count(s) > 0)
-          .map((s) => `${count(s)} ${STATUS[s].label}`)
-          .join(" · ")}
-      </Subheading>
-      <ul className="flex flex-col">
-        {sorted.map((c) => {
-          const { Icon, className } = STATUS[c.status]
-          return (
-            <li key={c.id} className="flex gap-3 border-b py-2.5 last:border-0">
-              <Icon
-                aria-label={c.status}
-                className={cn("mt-0.5 size-4 shrink-0", className)}
-              />
-              <div className="min-w-0">
-                <p className="text-sm font-medium">{c.label}</p>
-                <p className="text-sm break-words text-muted-foreground">
-                  {c.detail}
-                </p>
-              </div>
-            </li>
-          )
-        })}
-      </ul>
-    </div>
-  )
-}
-
 function TagList({
   title,
   rows,
@@ -203,7 +130,7 @@ function TagList({
               key={`${key}-${i}`}
               className="grid grid-cols-[minmax(0,9rem)_1fr] gap-4 border-b py-2 text-sm last:border-0"
             >
-              <dt className="min-w-0 wrap-break-word font-mono text-xs leading-5 text-muted-foreground">
+              <dt className="min-w-0 font-mono text-xs leading-5 wrap-break-word text-muted-foreground">
                 {key}
               </dt>
               <dd className="min-w-0 break-words">
@@ -239,45 +166,6 @@ function Value({ tag, value }: { tag: string; value: string }) {
       </a>
     )
   return value
-}
-
-function Headings({ headings }: { headings: Metadata["headings"] }) {
-  return (
-    <div>
-      <Subheading>Headings</Subheading>
-      <div className="mb-4 grid grid-cols-6 overflow-hidden rounded-lg border text-center">
-        {headings.counts.map((n, i) => (
-          <div key={i} className="border-r py-2 last:border-0">
-            <div className="font-mono text-xs text-muted-foreground">
-              h{i + 1}
-            </div>
-            <div
-              className={cn(
-                "text-lg font-semibold",
-                n === 0 && "text-muted-foreground"
-              )}
-            >
-              {n}
-            </div>
-          </div>
-        ))}
-      </div>
-      {headings.h1.length > 0 && (
-        <ul className="flex flex-col gap-1 text-sm">
-          {headings.h1.map((text, i) => (
-            <li key={i} className="flex gap-2">
-              <span className="font-mono text-xs leading-5 text-muted-foreground">
-                h1
-              </span>
-              <span className="min-w-0 break-words">
-                {text || <span className="text-muted-foreground">(empty)</span>}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
 }
 
 function StructuredData({ types }: { types: string[] }) {

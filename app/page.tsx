@@ -29,6 +29,7 @@ import { HideWhileAnalyzing } from "./_components/hide-while-analyzing"
 import { MetadataReport } from "./_components/metadata-report"
 import { ResultsView, ViewToggle } from "./_components/results-view"
 import { SectionLabel } from "./_components/section-label"
+import { SecurityReport } from "./_components/security-report"
 
 // webappanalyzer 아이콘은 app/icons/[name]/route.ts 가 GitHub 에서 받아 내보낸다
 const iconUrl = (icon = "default.svg") => `/icons/${encodeURIComponent(icon)}`
@@ -67,9 +68,10 @@ function Banner() {
 }
 
 const API_ENDPOINTS = [
-  { path: "/api/analyze", note: "stack + metadata" },
+  { path: "/api/analyze", note: "all of the below" },
   { path: "/api/stack", note: "stack only" },
-  { path: "/api/metadata", note: "metadata only, fastest" },
+  { path: "/api/metadata", note: "metadata only, fast" },
+  { path: "/api/security", note: "security headers only, fast" },
 ]
 
 // 같은 분석을 JSON 으로 받는 공개 API 안내 (lib/api.ts)
@@ -180,7 +182,7 @@ async function Analysis({ url }: { url: string }) {
     )
   }
 
-  const { technologies: techs, metadata } = result
+  const { technologies: techs, metadata, security } = result
   const site = techs.filter((t) => !t.dnsOnly)
   const dns = techs.filter((t) => t.dnsOnly)
 
@@ -210,8 +212,9 @@ async function Analysis({ url }: { url: string }) {
           <TechResults techs={dns} />
         </section>
       )}
-      {/* 탐지된 기술이 없어도 메타데이터는 보여준다 */}
+      {/* 탐지된 기술이 없어도 메타데이터와 보안 점검은 보여준다 */}
       <MetadataReport metadata={metadata} />
+      <SecurityReport security={security} />
     </div>
   )
 }

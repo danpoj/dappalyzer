@@ -1,7 +1,8 @@
 // 공개 REST API (Hono). app/api/[[...route]]/route.ts 가 /api/* 요청을 전부 이 앱으로 넘긴다.
-// - GET /api/analyze?url=...  분석 결과(JSON): 기술 스택 + 메타데이터
+// - GET /api/analyze?url=...  분석 결과(JSON): 기술 스택 + 메타데이터 + 보안 점검
 // - GET /api/stack?url=...    기술 스택만
 // - GET /api/metadata?url=... 메타데이터만 (HTML 하나만 받아서 빠르다)
+// - GET /api/security?url=... 보안 헤더·쿠키 점검만 (HTML 하나만 받아서 빠르다)
 // - GET /api/openapi.json     OpenAPI 3.1 스펙 (라우트 정의에서 자동 생성)
 // - GET /api/docs             Scalar 문서 UI
 
@@ -9,7 +10,12 @@ import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi"
 import { Scalar } from "@scalar/hono-api-reference"
 import { cors } from "hono/cors"
 
-import { analyzeMetadata, analyzeSite, detectStack } from "@/lib/detect"
+import {
+  analyzeMetadata,
+  analyzeSecurity,
+  analyzeSite,
+  detectStack,
+} from "@/lib/detect"
 
 // ---------- 스키마 ----------
 
@@ -123,11 +129,41 @@ const Metadata = z
   })
   .openapi("Metadata")
 
+const Security = z
+  .object({
+    url: z.string().openapi({ description: "Final URL after redirects" }),
+    https: z.boolean(),
+    grade: z.enum(["A+", "A", "B", "C", "D", "F"]).openapi({ example: "A" }),
+    score: z.number().int().min(0).max(100).openapi({
+      description:
+        "100 minus the weight of each failed check and half the weight of each warning",
+      example: 88,
+    }),
+    headers: z
+      .array(z.object({ name: z.string(), value: z.string() }))
+      .openapi({
+        description: "Security-related response headers that were sent",
+        example: [{ name: "x-frame-options", value: "DENY" }],
+      }),
+    checks: z.array(MetaCheck),
+    cookies: z.array(
+      z.object({
+        name: z.string(),
+        secure: z.boolean(),
+        httpOnly: z.boolean(),
+        sameSite: z.string().optional(),
+        issues: z.array(z.string()).openapi({ example: ["no HttpOnly"] }),
+      })
+    ),
+  })
+  .openapi("Security")
+
 const AnalyzeResult = z
   .object({
     url: z.string(),
     technologies: z.array(Technology),
     metadata: Metadata,
+    security: Security,
   })
   .openapi("AnalyzeResult")
 
@@ -145,11 +181,18 @@ const MetadataResult = z
   })
   .openapi("MetadataResult")
 
+const SecurityResult = z
+  .object({
+    url: z.string(),
+    security: Security,
+  })
+  .openapi("SecurityResult")
+
 const ErrorBody = z.object({ error: z.string() }).openapi("Error")
 
 // ---------- 라우트 ----------
 
-// 세 라우트가 같은 쿼리와 에러 응답을 쓴다
+// 모든 라우트가 같은 쿼리와 에러 응답을 쓴다
 const route = <S extends z.ZodType>(opts: {
   path: string
   summary: string
@@ -183,10 +226,13 @@ const STACK_DESCRIPTION =
 const METADATA_DESCRIPTION =
   "Returns the page's metadata (title, description, canonical, Open Graph, X/Twitter cards, JSON-LD, headings, icons) with SEO checks."
 
+const SECURITY_DESCRIPTION =
+  "Checks the page's security headers (HSTS, CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, COOP), version disclosure and cookie flags, and grades the result from A+ to F."
+
 const analyzeRoute = route({
   path: "/analyze",
-  summary: "Analyze a site's tech stack and metadata",
-  description: `${STACK_DESCRIPTION} Also includes the page's metadata, the same as /metadata. The page is fetched once for both.`,
+  summary: "Analyze a site's tech stack, metadata and security headers",
+  description: `${STACK_DESCRIPTION} Also includes the page's metadata and security check, the same as /metadata and /security. The page is fetched once for all three.`,
   schema: AnalyzeResult,
 })
 
@@ -202,6 +248,13 @@ const metadataRoute = route({
   summary: "Read a site's metadata",
   description: `${METADATA_DESCRIPTION} Only the HTML document is fetched, so this is much faster than /analyze or /stack.`,
   schema: MetadataResult,
+})
+
+const securityRoute = route({
+  path: "/security",
+  summary: "Check a site's security headers",
+  description: `${SECURITY_DESCRIPTION} Only the HTML document is fetched, so this is much faster than /analyze or /stack.`,
+  schema: SecurityResult,
 })
 
 export const app = new OpenAPIHono({
@@ -221,8 +274,8 @@ app.use("*", cors())
 app.openapi(analyzeRoute, async (c) => {
   const { url } = c.req.valid("query")
   try {
-    const { technologies, metadata } = await analyzeSite(url)
-    return c.json({ url, technologies, metadata }, 200)
+    const { technologies, metadata, security } = await analyzeSite(url)
+    return c.json({ url, technologies, metadata, security }, 200)
   } catch (e) {
     return c.json({ error: String(e) }, 502)
   }
@@ -248,13 +301,23 @@ app.openapi(metadataRoute, async (c) => {
   }
 })
 
+app.openapi(securityRoute, async (c) => {
+  const { url } = c.req.valid("query")
+  try {
+    const security = await analyzeSecurity(url)
+    return c.json({ url, security }, 200)
+  } catch (e) {
+    return c.json({ error: String(e) }, 502)
+  }
+})
+
 app.doc31("/openapi.json", (c) => ({
   openapi: "3.1.0",
   info: {
     title: "Dappalyzer API",
     version: "1.0.0",
     description:
-      "Uncover the frameworks, hosting, analytics and CDNs behind any website, and check its metadata.",
+      "Uncover the frameworks, hosting, analytics and CDNs behind any website, and check its metadata and security headers.",
   },
   servers: [{ url: new URL(c.req.url).origin }],
 }))
