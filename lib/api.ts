@@ -181,9 +181,24 @@ const Security = z
   })
   .openapi("Security")
 
+const Blocked = z
+  .object({
+    vendor: z.string().optional().openapi({ example: "DataDome" }),
+    reason: z.string().openapi({
+      example:
+        "DataDome served a bot challenge page with HTTP 403 Forbidden instead of the real site.",
+    }),
+  })
+  .optional()
+  .openapi("Blocked", {
+    description:
+      "Present when the site answered with a bot challenge, block or error page instead of the real page. Results then describe that page, so most of the site's stack is likely missing.",
+  })
+
 const AnalyzeResult = z
   .object({
     url: z.string(),
+    blocked: Blocked,
     technologies: z.array(Technology),
     metadata: Metadata,
     security: Security,
@@ -193,6 +208,7 @@ const AnalyzeResult = z
 const StackResult = z
   .object({
     url: z.string(),
+    blocked: Blocked,
     technologies: z.array(Technology),
   })
   .openapi("StackResult")
@@ -200,6 +216,7 @@ const StackResult = z
 const MetadataResult = z
   .object({
     url: z.string(),
+    blocked: Blocked,
     metadata: Metadata,
   })
   .openapi("MetadataResult")
@@ -207,6 +224,7 @@ const MetadataResult = z
 const SecurityResult = z
   .object({
     url: z.string(),
+    blocked: Blocked,
     security: Security,
   })
   .openapi("SecurityResult")
@@ -297,8 +315,8 @@ app.use("*", cors())
 app.openapi(analyzeRoute, async (c) => {
   const { url } = c.req.valid("query")
   try {
-    const { technologies, metadata, security } = await analyzeSite(url)
-    return c.json({ url, technologies, metadata, security }, 200)
+    const { technologies, metadata, security, blocked } = await analyzeSite(url)
+    return c.json({ url, blocked, technologies, metadata, security }, 200)
   } catch (e) {
     return c.json({ error: String(e) }, 502)
   }
@@ -307,8 +325,8 @@ app.openapi(analyzeRoute, async (c) => {
 app.openapi(stackRoute, async (c) => {
   const { url } = c.req.valid("query")
   try {
-    const technologies = await detectStack(url)
-    return c.json({ url, technologies }, 200)
+    const { technologies, blocked } = await detectStack(url)
+    return c.json({ url, blocked, technologies }, 200)
   } catch (e) {
     return c.json({ error: String(e) }, 502)
   }
@@ -317,8 +335,8 @@ app.openapi(stackRoute, async (c) => {
 app.openapi(metadataRoute, async (c) => {
   const { url } = c.req.valid("query")
   try {
-    const metadata = await analyzeMetadata(url)
-    return c.json({ url, metadata }, 200)
+    const { metadata, blocked } = await analyzeMetadata(url)
+    return c.json({ url, blocked, metadata }, 200)
   } catch (e) {
     return c.json({ error: String(e) }, 502)
   }
@@ -327,8 +345,8 @@ app.openapi(metadataRoute, async (c) => {
 app.openapi(securityRoute, async (c) => {
   const { url } = c.req.valid("query")
   try {
-    const security = await analyzeSecurity(url)
-    return c.json({ url, security }, 200)
+    const { security, blocked } = await analyzeSecurity(url)
+    return c.json({ url, blocked, security }, 200)
   } catch (e) {
     return c.json({ error: String(e) }, 502)
   }

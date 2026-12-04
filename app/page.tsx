@@ -1,5 +1,9 @@
 import { Suspense, ViewTransition } from "react"
-import { IconAlertTriangle, IconWorldOff } from "@tabler/icons-react"
+import {
+  IconAlertTriangle,
+  IconShieldX,
+  IconWorldOff,
+} from "@tabler/icons-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -21,6 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { BANNER } from "@/lib/banner"
+import type { Blocked } from "@/lib/blocked"
 import { analyzeSite, type Detected } from "@/lib/detect"
 
 import { AnalyzeForm } from "./_components/analyze-form"
@@ -188,12 +193,13 @@ async function Analysis({ url }: { url: string }) {
     )
   }
 
-  const { technologies: techs, metadata, security } = result
+  const { technologies: techs, metadata, security, blocked } = result
   const site = techs.filter((t) => !t.dnsOnly)
   const dns = techs.filter((t) => t.dnsOnly)
 
   return (
     <div className="flex flex-col gap-16">
+      {blocked && <BlockedNotice blocked={blocked} />}
       <section>
         <div className="mb-4 flex items-center justify-between gap-4">
           <SectionLabel className="mb-0">
@@ -222,6 +228,29 @@ async function Analysis({ url }: { url: string }) {
       <MetadataReport metadata={metadata} />
       <SecurityReport security={security} />
     </div>
+  )
+}
+
+// 봇 차단 페이지를 분석했을 때: 결과가 실제 사이트가 아니라 차단 페이지 기준이라는 걸 먼저 알린다
+function BlockedNotice({ blocked }: { blocked: Blocked }) {
+  return (
+    <Alert>
+      <IconShieldX />
+      <AlertTitle>
+        {blocked.vendor
+          ? `Blocked by ${blocked.vendor}: results are incomplete`
+          : "Results may be incomplete"}
+      </AlertTitle>
+      <AlertDescription>
+        <p>{blocked.reason}</p>
+        <p>
+          Everything below describes that page, not the site itself, so most of
+          its stack (frameworks, analytics, ads) is likely missing. Bot
+          protection like this only lets real browsers through, which a
+          server-side analyzer can&apos;t fully imitate.
+        </p>
+      </AlertDescription>
+    </Alert>
   )
 }
 

@@ -15,6 +15,7 @@ import {
 
 import * as cheerio from "cheerio"
 
+import { detectBlocked, type Blocked } from "./blocked"
 import { CUSTOM } from "./custom-technologies"
 import { probeAppIcons, type AppIcons } from "./app-icons"
 import { extractMetadata, type Metadata } from "./metadata"
@@ -247,6 +248,8 @@ type Page = {
   setCookies: string[]
   // 메타데이터 아이콘 점검용. collect 에 withAppIcons 를 줬을 때만 채운다
   appIcons: AppIcons
+  // 봇 차단 페이지를 받았으면 그 근거
+  blocked?: Blocked
   $: cheerio.CheerioAPI
 }
 
@@ -282,7 +285,8 @@ async function fetchDocument(url: string) {
   const headers = new Map<string, string[]>()
   res.headers.forEach((value, key) => push(headers, key.toLowerCase(), value))
   const setCookies = res.headers.getSetCookie()
-  return { res, html, headers, setCookies, $: cheerio.load(html) }
+  const blocked = detectBlocked(res.status, headers, html)
+  return { res, html, headers, setCookies, blocked, $: cheerio.load(html) }
 }
 
 async function collect(
@@ -290,10 +294,8 @@ async function collect(
   { withAppIcons = false } = {}
 ): Promise<Page> {
   const url = toUrl(input)
-  const [{ res, html, headers, setCookies, $ }, dns] = await Promise.all([
-    fetchDocument(url),
-    lookupDns(new URL(url).hostname),
-  ])
+  const [{ res, html, headers, setCookies, blocked, $ }, dns] =
+    await Promise.all([fetchDocument(url), lookupDns(new URL(url).hostname)])
 
   const cookies = new Map<string, string[]>()
   for (const c of setCookies) {
@@ -365,6 +367,7 @@ async function collect(
     css: [...cssFiles, ...inlineStyles],
     setCookies,
     appIcons,
+    blocked,
     $,
   }
 }
@@ -559,6 +562,7 @@ export type SiteAnalysis = {
   technologies: Detected[]
   metadata: Metadata
   security: Security
+  blocked?: Blocked
 }
 
 // 페이지를 한 번만 받아서 기술 탐지, 메타데이터, 보안 점검에 함께 쓴다
@@ -568,25 +572,35 @@ export async function analyzeSite(input: string): Promise<SiteAnalysis> {
     technologies: detect(page),
     metadata: extractMetadata(page.$, page.url, page.headers, page.appIcons),
     security: extractSecurity(page.$, page.url, page.headers, page.setCookies),
+    blocked: page.blocked,
   }
 }
 
 // 기술 스택만: 기술 탐지에는 HTML, 헤더, JS/CSS, DNS 가 모두 필요하다
-export async function detectStack(input: string): Promise<Detected[]> {
-  return detect(await collect(input))
+export async function detectStack(
+  input: string
+): Promise<{ technologies: Detected[]; blocked?: Blocked }> {
+  const page = await collect(input)
+  return { technologies: detect(page), blocked: page.blocked }
 }
 
 // 메타데이터만: HTML 과 아이콘 점검용 manifest·favicon.ico 만 받고 JS/CSS 파일과 DNS 조회는 건너뛰어 훨씬 빠르다
-export async function analyzeMetadata(input: string): Promise<Metadata> {
-  const { res, headers, $ } = await fetchDocument(toUrl(input))
+export async function analyzeMetadata(
+  input: string
+): Promise<{ metadata: Metadata; blocked?: Blocked }> {
+  const { res, headers, blocked, $ } = await fetchDocument(toUrl(input))
   const appIcons = await probeAppIcons($, res.url, get)
-  return extractMetadata($, res.url, headers, appIcons)
+  return { metadata: extractMetadata($, res.url, headers, appIcons), blocked }
 }
 
 // 보안 점검만: 메타데이터와 마찬가지로 HTML 문서의 응답 헤더만 있으면 된다
-export async function analyzeSecurity(input: string): Promise<Security> {
-  const { res, headers, setCookies, $ } = await fetchDocument(toUrl(input))
-  return extractSecurity($, res.url, headers, setCookies)
+export async function analyzeSecurity(
+  input: string
+): Promise<{ security: Security; blocked?: Blocked }> {
+  const { res, headers, setCookies, blocked, $ } = await fetchDocument(
+    toUrl(input)
+  )
+  return { security: extractSecurity($, res.url, headers, setCookies), blocked }
 }
 
 function detect(page: Page): Detected[] {
