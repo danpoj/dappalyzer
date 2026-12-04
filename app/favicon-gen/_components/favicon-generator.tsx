@@ -22,22 +22,40 @@ import {
   type Layout,
   type RenderLook,
 } from "@/lib/favicon/bundle"
-import { ACCEPTED_TYPES, loadSource, type Source } from "@/lib/favicon/source"
+import { isBlank } from "@/lib/favicon/pixels"
+import {
+  ACCEPTED_TYPES,
+  loadSource,
+  sourceFromPixels,
+  type Source,
+} from "@/lib/favicon/source"
 import { cn } from "@/lib/utils"
 
 import { Subheading } from "../../_components/check-list"
 import { SectionLabel } from "../../_components/section-label"
 import { Dropzone } from "./dropzone"
 import { OptionsForm } from "./options-form"
+import { PixelEditor } from "./pixel-editor"
 import {
   FileList,
   InContextPreview,
   SourceThumb,
   type Previews,
 } from "./previews"
+import { usePixelEditor } from "./use-pixel-editor"
 
+type Mode = "upload" | "draw"
 type Loaded = { source: Source; url: string }
-type Result = { generated: Generated; previews: Previews }
+// 어느 탭에서 만든 결과인지 기억해, 탭을 바꾼 직후 다른 탭의 결과를 보여주지 않는다
+type Result = { mode: Mode; generated: Generated; previews: Previews }
+
+const MODES: { value: Mode; label: string }[] = [
+  { value: "upload", label: "Upload" },
+  { value: "draw", label: "Draw" },
+]
+
+// 그리는 동안이나 슬라이더를 끄는 동안 매번 다시 만들지 않도록 잠깐 기다린다
+const GENERATE_DELAY = 120
 
 const DEFAULT_OPTIONS: FaviconOptions = {
   name: "My App",
@@ -53,6 +71,9 @@ const RECOMMENDED_MIN_SIZE = 512
 
 // 모든 처리는 브라우저 안에서 끝난다. 이미지가 서버로 전송되지 않는다
 export function FaviconGenerator() {
+  const [mode, setMode] = useState<Mode>("upload")
+  // 탭을 오가도 그림이 남도록 에디터 상태는 여기서 들고 있는다
+  const editor = usePixelEditor()
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [options, setOptions] = useState(DEFAULT_OPTIONS)
@@ -82,29 +103,39 @@ export function FaviconGenerator() {
   const { padding, fillBackground, backgroundColor } = options
 
   // 아이콘 픽셀에 영향을 주는 값이 바뀔 때만 다시 그린다 (이름 입력에는 반응하지 않는다)
+  const { size: gridSize, pixels } = editor
+  const ready = mode === "upload" ? !!loaded : !isBlank(pixels)
+
   useEffect(() => {
-    if (!loaded) return
+    const getSource =
+      mode === "upload"
+        ? loaded && (() => loaded.source)
+        : !isBlank(pixels) && (() => sourceFromPixels(pixels, gridSize))
+    if (!getSource) return
+
     const look: RenderLook = { padding, fillBackground, backgroundColor }
     let cancelled = false
+    const timer = setTimeout(() => {
+      generateIcons(getSource(), look).then(
+        (generated) => {
+          if (cancelled) return
+          const previews = Object.fromEntries(
+            generated.icons.map((i) => [i.file, URL.createObjectURL(i.blob)])
+          )
+          setResult({ mode, generated, previews })
+        },
+        (e) => {
+          if (!cancelled) setError(e instanceof Error ? e.message : String(e))
+        }
+      )
+    }, GENERATE_DELAY)
 
-    generateIcons(loaded.source, look).then(
-      (generated) => {
-        if (cancelled) return
-        const previews = Object.fromEntries(
-          generated.icons.map((i) => [i.file, URL.createObjectURL(i.blob)])
-        )
-        setResult({ generated, previews })
-      },
-      (e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : String(e))
-      }
-    )
-
-    // 슬라이더를 끄는 동안 이전 요청 결과가 나중에 도착해 덮어쓰지 않도록 한다
+    // 이전 요청 결과가 나중에 도착해 최신 결과를 덮어쓰지 않도록 한다
     return () => {
       cancelled = true
+      clearTimeout(timer)
     }
-  }, [loaded, padding, fillBackground, backgroundColor])
+  }, [mode, loaded, pixels, gridSize, padding, fillBackground, backgroundColor])
 
   // 새 결과가 화면에 반영된 뒤에 이전 미리보기 URL 을 해제해 깜빡임을 막는다
   useEffect(() => {
@@ -112,6 +143,7 @@ export function FaviconGenerator() {
     return () => Object.values(result.previews).forEach(URL.revokeObjectURL)
   }, [result])
 
+  const current = result?.mode === mode ? result : null
   const source = loaded?.source
   const isSmall =
     source &&
@@ -123,8 +155,18 @@ export function FaviconGenerator() {
   return (
     <div className="flex flex-col gap-16">
       <section>
-        <SectionLabel>1. Upload</SectionLabel>
-        {loaded ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+          <SectionLabel className="mb-0">1. Image</SectionLabel>
+          <SegmentedToggle
+            label="Image source"
+            options={MODES}
+            value={mode}
+            onChange={setMode}
+          />
+        </div>
+        {mode === "draw" ? (
+          <PixelEditor editor={editor} />
+        ) : loaded ? (
           <div className="flex flex-col gap-4">
             <div className="grid items-center gap-4 sm:grid-cols-[1fr_auto]">
               <SourceThumb
@@ -160,7 +202,14 @@ export function FaviconGenerator() {
         )}
       </section>
 
-      {loaded && (
+      {mode === "draw" && !ready && (
+        <p className="-mt-8 text-sm text-muted-foreground">
+          Start drawing to see your icons. Your drawing is saved in this
+          browser.
+        </p>
+      )}
+
+      {ready && (
         <>
           <section className="grid items-start gap-10 md:grid-cols-2 md:gap-16">
             <div>
@@ -174,9 +223,9 @@ export function FaviconGenerator() {
             </div>
             <div>
               <SectionLabel>Preview</SectionLabel>
-              {result ? (
+              {current ? (
                 <InContextPreview
-                  previews={result.previews}
+                  previews={current.previews}
                   name={options.shortName || options.name}
                 />
               ) : (
@@ -185,7 +234,7 @@ export function FaviconGenerator() {
             </div>
           </section>
 
-          {result && <DownloadSection result={result} options={options} />}
+          {current && <DownloadSection result={current} options={options} />}
         </>
       )}
     </div>
@@ -237,7 +286,12 @@ function DownloadSection({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
           <SectionLabel className="mb-0">3. Download</SectionLabel>
           <div className="flex items-center gap-3">
-            <LayoutToggle value={layout} onChange={setLayout} />
+            <SegmentedToggle
+              label="Project type"
+              options={LAYOUTS}
+              value={layout}
+              onChange={setLayout}
+            />
             <Button onClick={download} disabled={downloading}>
               {downloading ? (
                 <Spinner data-icon="inline-start" />
@@ -281,20 +335,24 @@ function DownloadSection({
 }
 
 // results-view.tsx 의 보기 토글과 같은 모양의 라디오 그룹
-function LayoutToggle({
+function SegmentedToggle<T extends string>({
+  label,
+  options,
   value,
   onChange,
 }: {
-  value: Layout
-  onChange: (layout: Layout) => void
+  label: string
+  options: { value: T; label: string }[]
+  value: T
+  onChange: (value: T) => void
 }) {
   return (
     <div
       role="radiogroup"
-      aria-label="Project type"
+      aria-label={label}
       className="inline-flex items-center gap-0.5 rounded-full border p-0.5"
     >
-      {LAYOUTS.map((option) => {
+      {options.map((option) => {
         const active = option.value === value
         return (
           <button

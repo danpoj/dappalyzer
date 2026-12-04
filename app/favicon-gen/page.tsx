@@ -6,7 +6,7 @@ import { FaviconGenerator } from "./_components/favicon-generator"
 
 const TITLE = "Favicon generator"
 const DESCRIPTION =
-  "Turn any image into favicon.ico, Apple touch and maskable PWA icons, plus a web manifest — packaged as a zip for plain HTML or the Next.js App Router. Runs entirely in your browser."
+  "Upload any image or draw one pixel by pixel, and get favicon.ico, Apple touch and maskable PWA icons, plus a web manifest — packaged as a zip for plain HTML or the Next.js App Router. Runs entirely in your browser."
 
 export const metadata: Metadata = {
   title: TITLE,

@@ -1,12 +1,27 @@
-// 업로드한 파일을 캔버스에 그릴 수 있는 이미지로 바꾼다 (브라우저 전용)
+import { toCanvas, toSvg, type Pixels } from "./pixels"
+
+// 업로드한 파일이나 픽셀 에디터의 그림을 캔버스에 그릴 수 있는 이미지로 바꾼다 (브라우저 전용)
 
 export type Source = {
-  image: HTMLImageElement
+  image: CanvasImageSource
   width: number
   height: number
   // SVG 원본. 있으면 favicon.svg / app/icon.svg 로 그대로 내보낸다
   svg?: string
   fileName: string
+  // 픽셀 아트: 보간 없이 정수 배율로만 키워 경계를 선명하게 유지한다
+  pixelated?: boolean
+}
+
+export function sourceFromPixels(pixels: Pixels, size: number): Source {
+  return {
+    image: toCanvas(pixels, size),
+    width: size,
+    height: size,
+    svg: toSvg(pixels, size),
+    fileName: `pixel-art-${size}.svg`,
+    pixelated: true,
+  }
 }
 
 export const ACCEPTED_TYPES = [

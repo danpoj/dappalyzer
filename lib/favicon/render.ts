@@ -29,17 +29,23 @@ export async function renderPng(
 
   // 비율을 유지한 채 가능한 영역 안에 꼭 맞도록(contain) 크기를 정한다
   const area = size * (1 - padding * 2)
-  const scale =
+  let scale =
     fit === "circle"
       ? (area * MASKABLE_SAFE_ZONE) / Math.hypot(source.width, source.height)
       : Math.min(area / source.width, area / source.height)
+
+  // 픽셀 아트를 5.625배처럼 정수가 아닌 배율로 키우면 칸마다 폭이 5px, 6px 로 들쭉날쭉해진다.
+  // 정수 배율로 내리고 남는 공간은 여백으로 둔다. 줄여야 할 때(32칸 → 16px)는 평균을 내는 수밖에 없다
+  const crisp = source.pixelated && scale >= 1
+  if (crisp) scale = Math.floor(scale)
+
   const w = Math.max(1, Math.round(source.width * scale))
   const h = Math.max(1, Math.round(source.height * scale))
 
-  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingEnabled = !crisp
   ctx.imageSmoothingQuality = "high"
   ctx.drawImage(
-    downscale(source, w, h),
+    crisp ? source.image : downscale(source, w, h),
     Math.round((size - w) / 2),
     Math.round((size - h) / 2),
     w,

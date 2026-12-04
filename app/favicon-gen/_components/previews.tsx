@@ -6,7 +6,7 @@ import { Subheading } from "../../_components/check-list"
 export type Previews = Record<string, string>
 
 // 투명한 부분이 보이도록 깔아 두는 체크무늬
-const CHECKERBOARD: React.CSSProperties = {
+export const CHECKERBOARD: React.CSSProperties = {
   background:
     "repeating-conic-gradient(var(--muted) 0 25%, transparent 0 50%) 0 0 / 12px 12px",
 }
@@ -151,7 +151,7 @@ export function FileList({
         <FileRow
           thumb={previews["favicon-32x32.png"]}
           name="favicon.svg"
-          detail="Original SVG"
+          detail="Scalable vector"
         />
       )}
       {icons.map((icon) => (
