@@ -75,15 +75,27 @@ function SocialPreview({ metadata: m }: { metadata: Metadata }) {
     m.openGraph["og:description"] ??
     m.twitter["twitter:description"] ??
     m.description
+  // 카드를 누르면 실제 공유 링크처럼 og:url(없으면 분석한 주소)로 이동한다.
+  // 페이지가 준 값이라 http(s) 가 아니면(javascript: 등) 분석한 주소로 대신한다
+  let href = m.url
   let host = m.url
   try {
-    host = new URL(m.openGraph["og:url"] ?? m.url).hostname
+    const target = new URL(m.openGraph["og:url"] ?? m.url, m.url)
+    if (target.protocol === "http:" || target.protocol === "https:") {
+      href = target.href
+      host = target.hostname
+    }
   } catch {}
 
   return (
     <div>
       <Subheading>Share preview</Subheading>
-      <div className="overflow-hidden rounded-lg border">
+      <a
+        href={href}
+        target="_blank"
+        rel="noreferrer"
+        className="block overflow-hidden rounded-lg border transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
         {image ? (
           // 외부 사이트 이미지라 next/image 최적화 대상이 아니다
           // eslint-disable-next-line @next/next/no-img-element
@@ -113,7 +125,7 @@ function SocialPreview({ metadata: m }: { metadata: Metadata }) {
             </p>
           )}
         </div>
-      </div>
+      </a>
     </div>
   )
 }

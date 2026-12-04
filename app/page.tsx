@@ -27,6 +27,7 @@ import { AnalyzeForm } from "./_components/analyze-form"
 import { AnalyzingStatus } from "./_components/analyzing-status"
 import { HideWhileAnalyzing } from "./_components/hide-while-analyzing"
 import { MetadataReport } from "./_components/metadata-report"
+import { PopularSites } from "./_components/popular-sites"
 import { ResultsView, ViewToggle } from "./_components/results-view"
 import { SectionLabel } from "./_components/section-label"
 import { SecurityReport } from "./_components/security-report"
@@ -138,6 +139,13 @@ export default function Page({ searchParams }: PageProps<"/">) {
         <section>
           <SectionLabel>Try it now</SectionLabel>
           <AnalyzeForm />
+
+          {/* 분석 전에만 예시 사이트를 보여준다. 정적 셸에는 목록을 그대로 둔다 */}
+          <Suspense fallback={<PopularSites />}>
+            <HideWhileAnalyzing>
+              <PopularSites />
+            </HideWhileAnalyzing>
+          </Suspense>
 
           {/* 분석 중 문구가 input 바로 아래에 붙도록 결과도 이 section 안에 둔다 */}
           {/* searchParams 는 요청 시점 데이터라 Suspense 안에서만 읽는다 (cacheComponents) */}
