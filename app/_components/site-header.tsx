@@ -24,6 +24,13 @@ export function SiteHeader() {
         >
           Favicon
         </Link>
+        {/* favicon 생성기는 기술 분석과 별개의 도구라 저장소·API 링크와 선으로 나눈다 */}
+        <span
+          aria-hidden
+          className="px-1 font-mono text-sm text-muted-foreground select-none"
+        >
+          /
+        </span>
         <a
           href={REPO_URL}
           target="_blank"
