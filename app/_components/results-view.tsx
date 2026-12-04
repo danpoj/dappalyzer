@@ -9,9 +9,11 @@ type View = "table" | "grid"
 
 const STORAGE_KEY = "dappalyzer:results-view"
 
+const DEFAULT_VIEW: View = "grid"
+
 const OPTIONS = [
-  { value: "table", label: "Table view", Icon: IconList },
   { value: "grid", label: "Grid view", Icon: IconLayoutGrid },
+  { value: "table", label: "Table view", Icon: IconList },
 ] as const
 
 // 선택한 보기 방식을 localStorage 에 저장하고, 같은 페이지의 모든 토글/결과 섹션이 함께 바뀌도록 구독자에게 알린다
@@ -32,14 +34,15 @@ function subscribe(listener: () => void) {
 
 function getSnapshot(): View {
   try {
-    return localStorage.getItem(STORAGE_KEY) === "grid" ? "grid" : "table"
+    const saved = localStorage.getItem(STORAGE_KEY)
+    return saved === "grid" || saved === "table" ? saved : DEFAULT_VIEW
   } catch {
-    return "table"
+    return DEFAULT_VIEW
   }
 }
 
-// 서버에서는 저장된 값을 알 수 없으므로 기본값인 테이블로 그린다
-const getServerSnapshot = (): View => "table"
+// 서버에서는 저장된 값을 알 수 없으므로 기본값(그리드)으로 그린다
+const getServerSnapshot = (): View => DEFAULT_VIEW
 
 function setView(view: View) {
   try {
