@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* 웹사이트(app/globals.css)와 같은 무채색 토큰. 팝업은 브라우저 테마를 따른다 */
+/* 웹사이트(app/globals.css)와 같은 무채색 토큰. 헤더의 버튼으로 바꾼 테마를 <html class="dark"> 로 건다 (lib/theme.ts) */
 :root {
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
@@ -8,19 +8,20 @@
   --muted-foreground: oklch(0.556 0 0);
   --border: oklch(0.922 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --border: oklch(1 0 0 / 10%);
-    --destructive: oklch(0.704 0.191 22.216);
-  }
+:root.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --border: oklch(1 0 0 / 10%);
+  --destructive: oklch(0.704 0.191 22.216);
+  color-scheme: dark;
 }
+
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --color-background: var(--background);
@@ -36,7 +37,7 @@
     @apply border-border;
   }
   body {
-    @apply w-[380px] bg-background font-sans text-sm text-foreground antialiased;
+    @apply w-[520px] bg-background font-sans text-sm text-foreground antialiased;
   }
   button:not(:disabled) {
     cursor: pointer;

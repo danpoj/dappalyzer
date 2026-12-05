@@ -29,9 +29,6 @@ export class UnsupportedPageError extends Error {}
 export const iconUrl = (icon = "default.svg") =>
   `${API_URL}/icons/${encodeURIComponent(icon)}`
 
-export const reportUrl = (url: string) =>
-  `${API_URL}/?url=${encodeURIComponent(url)}`
-
 async function json<T>(res: Response): Promise<T> {
   const body = await res.json().catch(() => ({}))
   if (!res.ok)
